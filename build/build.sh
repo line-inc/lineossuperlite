@@ -45,3 +45,23 @@ cd "$aports/scripts"
 
 echo ">>> Done. Output in: $out"
 ls -lh "$out"/*.iso 2>/dev/null || true
+
+# ---- Patch GRUB config in the ISO to auto-boot after 3 seconds ----
+# Alpine's mkimage emits grub.cfg with no explicit timeout, so GRUB waits
+# forever for input. For a live ISO this is a bad default — we rewrite it.
+iso=$(ls -t "$out"/*.iso 2>/dev/null | head -1)
+if [ -n "$iso" ] && command -v xorriso >/dev/null; then
+	echo ">>> Patching GRUB config in $iso: timeout=3, hidden menu"
+	tmp_cfg="$(mktemp)"
+	# Extract current grub.cfg (if present)
+	xorriso -osirrox on -indev "$iso" -extract /boot/grub/grub.cfg "$tmp_cfg" 2>/dev/null || true
+	if [ -s "$tmp_cfg" ]; then
+		# Prepend timeout directive (GRUB parses first occurrence)
+		{ echo "set timeout=3"; echo "set timeout_style=menu"; cat "$tmp_cfg"; } > "${tmp_cfg}.new"
+		xorriso -boot_image any keep -indev "$iso" -outdev "$iso" \
+			-pathspecs on \
+			-update "${tmp_cfg}.new" /boot/grub/grub.cfg 2>&1 | tail -3 || true
+		rm -f "${tmp_cfg}.new"
+	fi
+	rm -f "$tmp_cfg"
+fi
