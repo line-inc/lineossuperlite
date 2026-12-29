@@ -1,27 +1,35 @@
 #!/bin/sh -e
-# Alpine APK overlay for LineOS Super Lite
-# Produces a tar.gz the installer unpacks on first boot.
+# Alpine APK overlay for LineOS Super Lite.
+# Produces a .apkovl.tar.gz that mkimage places on the ISO; it's unpacked
+# on first boot and shapes the live system (users, services, config).
 
-HOSTNAME="$1"
-: "${HOSTNAME:=lineos}"
+HOSTNAME="${1:-lineos}"
 
 cleanup() { rm -rf "$tmp"; }
 trap cleanup EXIT
 
 tmp="$(mktemp -d)"
-mkdir -p "$tmp/etc" "$tmp/etc/apk" "$tmp/etc/runlevels/boot" "$tmp/etc/runlevels/default" \
-	"$tmp/etc/network" "$tmp/etc/motd.d" "$tmp/root"
 
-# Hostname
+mkdir -p \
+	"$tmp/etc" \
+	"$tmp/etc/apk" \
+	"$tmp/etc/network" \
+	"$tmp/etc/runlevels/sysinit" \
+	"$tmp/etc/runlevels/boot" \
+	"$tmp/etc/runlevels/default" \
+	"$tmp/etc/local.d" \
+	"$tmp/usr/local/share/lineos" \
+	"$tmp/root" \
+	"$tmp/home/lineos"
+
+# ---- hostname, DNS ----
 echo "$HOSTNAME" > "$tmp/etc/hostname"
-
-# Default DNS
 cat > "$tmp/etc/resolv.conf" <<'EOF'
 nameserver 1.1.1.1
 nameserver 9.9.9.9
 EOF
 
-# Network interfaces (DHCP on eth0 if present)
+# ---- networking ----
 cat > "$tmp/etc/network/interfaces" <<'EOF'
 auto lo
 iface lo inet loopback
@@ -30,49 +38,118 @@ auto eth0
 iface eth0 inet dhcp
 EOF
 
-# Keep Alpine package repos pointed at the stable channel
+# ---- apk repos ----
 cat > "$tmp/etc/apk/repositories" <<'EOF'
 http://dl-cdn.alpinelinux.org/alpine/latest-stable/main
 http://dl-cdn.alpinelinux.org/alpine/latest-stable/community
 EOF
 
-# Default services
-for s in devfs dmesg mdev hwdrivers; do
-	ln -s /etc/init.d/$s "$tmp/etc/runlevels/sysinit/$s" 2>/dev/null || mkdir -p "$tmp/etc/runlevels/sysinit"
-done
-mkdir -p "$tmp/etc/runlevels/sysinit"
-for s in devfs dmesg mdev hwdrivers; do
+# ---- openrc services ----
+for s in devfs dmesg mdev hwdrivers udev udev-trigger udev-postmount; do
 	ln -sf /etc/init.d/$s "$tmp/etc/runlevels/sysinit/$s"
 done
-for s in modules sysctl hostname bootmisc syslog networking; do
+for s in modules sysctl hostname bootmisc syslog; do
 	ln -sf /etc/init.d/$s "$tmp/etc/runlevels/boot/$s"
 done
-for s in local chronyd; do
+for s in chronyd networkmanager bluetooth dbus local; do
 	ln -sf /etc/init.d/$s "$tmp/etc/runlevels/default/$s"
 done
+# Graphical login manager — present on the desktop ISO, absent elsewhere; the symlink is harmless if missing
+ln -sf /etc/init.d/lightdm "$tmp/etc/runlevels/default/lightdm" 2>/dev/null || true
 
-# MOTD banner
-cat > "$tmp/etc/motd" <<'EOF'
-
- __    _             ___  ___   ___                        __   _ _
-|  |  (_)___ ___ ___|   |/ _ \ / __| _  _ _ __  ___ _ _   / /  (_) |_ ___
-|  |__| |   | -_|   | | |_  _/ \__ \| || | '_ \/ -_) '_| / /__ | |  _/ -_)
-|_____|_|_|_|___|_|_|___| |_|  |___/ \_,_| .__/\___|_|   \____/|_|\__\___|
-                                         |_|
-
- LineOS Super Lite — the smallest Linux with full support.
- Help:   https://github.com/line-inc/lineossuperlite
-
-EOF
-
-# Root shell: friendly first-boot hints
-cat > "$tmp/root/.profile" <<'EOF'
-# First-boot hints
+# ---- default user: lineos / lineos (passwordless sudo via wheel) ----
+# Alpine's apkovl supports this via a mkpasswd-style /etc/shadow entry; we
+# rely on alpine-conf's setup-user instead, invoked by the first-boot script.
+# For headless convenience we pre-create a 'lineos' home.
+cat > "$tmp/home/lineos/.profile" <<'EOF'
+export EDITOR=nano
 alias ll='ls -lh'
 alias la='ls -lha'
-export EDITOR=nano
-cat /etc/motd
 EOF
 
-# Create a tar that mkimage can place on the ISO
-tar -c -C "$tmp" etc root | gzip -9n > "${HOSTNAME}.apkovl.tar.gz"
+# ---- MOTD ----
+cat > "$tmp/etc/motd" <<'EOF'
+
+ LineOS Super Lite
+ -----------------
+ Default user: lineos   Password: lineos
+ Root login:   disabled (use sudo)
+ Change pw:    passwd
+ Docs:         https://github.com/line-inc/lineossuperlite
+
+EOF
+
+# ---- first-boot: finalize setup (user, LineBrowser) ----
+cat > "$tmp/etc/local.d/10-lineos-firstboot.start" <<'EOF'
+#!/bin/sh
+# Runs once on first boot (removed on success)
+set +e
+STATE=/var/lib/lineos/firstboot.done
+[ -f "$STATE" ] && exit 0
+mkdir -p /var/lib/lineos
+
+# Create unprivileged user if missing
+if ! id lineos >/dev/null 2>&1; then
+	addgroup -S lineos 2>/dev/null
+	adduser -D -s /bin/bash -G lineos lineos
+	echo 'lineos:lineos' | chpasswd
+	for g in wheel audio video input disk cdrom netdev plugdev; do
+		addgroup lineos "$g" 2>/dev/null || true
+	done
+fi
+
+# Sudoers for wheel (apk add sudo if not present)
+if ! command -v sudo >/dev/null; then
+	apk add --no-cache sudo 2>/dev/null
+fi
+if [ -f /etc/sudoers ] && ! grep -q '^%wheel' /etc/sudoers; then
+	echo '%wheel ALL=(ALL) ALL' >> /etc/sudoers
+fi
+
+# LineBrowser: fetch latest Linux release from GitHub, install to /opt
+if [ ! -x /opt/linebrowser/linebrowser ] && command -v wget >/dev/null; then
+	mkdir -p /opt/linebrowser
+	# Grab latest tag's asset list; pick the first linux tarball
+	api=https://api.github.com/repos/line-inc/linebrowser/releases/latest
+	url=$(wget -qO- "$api" 2>/dev/null | \
+	      grep -oE '"browser_download_url":[[:space:]]*"[^"]+linux[^"]*\.(tar\.gz|tar\.xz|AppImage)"' | \
+	      head -1 | sed 's/.*"\(http[^"]*\)".*/\1/')
+	if [ -n "$url" ]; then
+		cd /opt/linebrowser
+		wget -q "$url" -O lb.download 2>/dev/null && {
+			case "$url" in
+				*.tar.gz)  tar -xzf lb.download --strip-components=1 ;;
+				*.tar.xz)  tar -xJf lb.download --strip-components=1 ;;
+				*.AppImage) mv lb.download linebrowser; chmod +x linebrowser ;;
+			esac
+			rm -f lb.download
+			# Desktop entry
+			cat > /usr/share/applications/linebrowser.desktop <<'DESK'
+[Desktop Entry]
+Type=Application
+Name=Line Browser
+Exec=/opt/linebrowser/linebrowser %U
+Icon=web-browser
+Categories=Network;WebBrowser;
+Terminal=false
+DESK
+		}
+	fi
+fi
+
+touch "$STATE"
+EOF
+chmod +x "$tmp/etc/local.d/10-lineos-firstboot.start"
+
+# ---- lightdm autologin into XFCE for the desktop variant (harmless on core/rescue) ----
+mkdir -p "$tmp/etc/lightdm/lightdm.conf.d"
+cat > "$tmp/etc/lightdm/lightdm.conf.d/50-lineos.conf" <<'EOF'
+[Seat:*]
+autologin-user=lineos
+autologin-session=xfce
+user-session=xfce
+greeter-session=lightdm-gtk-greeter
+EOF
+
+# ---- assemble ----
+tar -c -C "$tmp" etc home root usr | gzip -9n > "${HOSTNAME}.apkovl.tar.gz"

@@ -1,9 +1,28 @@
 # Alpine mkimage profiles for LineOS Super Lite
 # Drop this file into aports/scripts/ and reference its profiles via:
-#   ./mkimage.sh --profile lineos_super_lite_core|gui|rescue
+#   ./mkimage.sh --profile lineos_super_lite_core|desktop|rescue
 
 # shellcheck shell=sh disable=SC2034
 
+# ---- common firmware for widely used hardware ----
+_lineos_firmware_common="
+	linux-firmware-rtl_nic
+	linux-firmware-rtlwifi
+	linux-firmware-rtw88
+	linux-firmware-rtw89
+	linux-firmware-intel
+	linux-firmware-i915
+	linux-firmware-brcm
+	linux-firmware-ath9k_htc
+	linux-firmware-ath10k
+	linux-firmware-ath11k
+	linux-firmware-mediatek
+	linux-firmware-cirrus
+	intel-ucode
+	amd-ucode
+"
+
+# ---- core (text-only, with drivers) ----
 _lineos_super_lite_core_pkgs="
 	alpine-base
 	alpine-conf
@@ -16,7 +35,7 @@ _lineos_super_lite_core_pkgs="
 	openrc
 	mkinitfs
 	linux-lts
-	linux-firmware-none
+	$_lineos_firmware_common
 	syslinux
 	dosfstools
 	e2fsprogs
@@ -25,6 +44,8 @@ _lineos_super_lite_core_pkgs="
 	openssh-server
 	wpa_supplicant
 	dhcpcd
+	networkmanager
+	networkmanager-cli
 	iproute2-minimal
 	wireless-tools
 	iputils
@@ -37,29 +58,99 @@ _lineos_super_lite_core_pkgs="
 	wget
 	rsync
 	unzip
+	bash
+	less
+	file
+	findutils
+	grep
+	sed
+	gawk
+	coreutils
+	procps-ng
+	lsof
+	strace
+	usbutils
+	pciutils
+	hwdata-pci
+	hwdata-usb
+	acpi
+	lshw
+	bluez
+	linux-firmware-bluetooth
 "
 
-_lineos_super_lite_gui_pkgs="$_lineos_super_lite_core_pkgs
+# ---- desktop (XFCE + apps + LineBrowser) ----
+_lineos_super_lite_desktop_pkgs="$_lineos_super_lite_core_pkgs
 	xorg-server
-	xf86-input-libinput
-	xf86-video-fbdev
-	xf86-video-vesa
+	xorg-server-common
 	xinit
-	jwm
-	xterm
-	pcmanfm
-	feh
-	scrot
-	netsurf
+	xf86-input-libinput
+	xf86-video-vesa
+	xf86-video-fbdev
+	xf86-video-intel
+	xf86-video-amdgpu
+	xf86-video-nouveau
+	mesa
 	mesa-dri-gallium
+	mesa-gl
+	mesa-egl
+	mesa-gles
+	mesa-va-gallium
+	xfce4
+	xfce4-terminal
+	xfce4-screensaver
+	xfce4-notifyd
+	xfce4-pulseaudio-plugin
+	xfce4-power-manager
+	xfce4-whiskermenu-plugin
+	thunar
+	thunar-archive-plugin
+	xarchiver
+	mousepad
+	ristretto
+	parole
+	lightdm
+	lightdm-gtk-greeter
+	networkmanager-openrc
+	network-manager-applet
+	wpa_supplicant-openrc
+	bluez-openrc
+	dbus-x11
+	polkit
+	polkit-gnome
+	gvfs
+	gvfs-fuse
+	gvfs-smb
+	pipewire
+	pipewire-pulse
+	pipewire-alsa
+	wireplumber
+	alsa-utils
+	alsa-ucm-conf
+	pavucontrol
+	firefox-esr
+	vlc
+	gpicview
 	ttf-dejavu
+	ttf-liberation
+	ttf-dejavu-emoji
+	font-noto
+	font-noto-emoji
+	gtk-murrine-engine
+	gnome-themes-extra
+	papirus-icon-theme
+	zenity
+	xdg-utils
+	xdg-user-dirs
 "
 
+# ---- rescue (core + disk tools) ----
 _lineos_super_lite_rescue_pkgs="$_lineos_super_lite_core_pkgs
 	f2fs-tools
 	btrfs-progs
 	xfsprogs
 	ntfs-3g
+	ntfs-3g-progs
 	exfatprogs
 	parted
 	gdisk
@@ -67,16 +158,22 @@ _lineos_super_lite_rescue_pkgs="$_lineos_super_lite_core_pkgs
 	testdisk
 	ddrescue
 	cryptsetup
+	lvm2
+	mdadm
 	smartmontools
 	hdparm
 	nvme-cli
-	lsblk
+	rsync
+	gptfdisk
+	fio
+	stress-ng
+	memtester
 "
 
 profile_lineos_super_lite_core() {
 	profile_base
 	title="LineOS Super Lite (core)"
-	desc="Text-mode base image, ~90 MB. Runs from 32 MB RAM."
+	desc="Text-mode with full drivers. For servers, SBCs, rescue."
 	profile_abbrev="lineos-core"
 	image_ext="iso"
 	arch="x86_64 x86 aarch64 armv7"
@@ -90,20 +187,20 @@ profile_lineos_super_lite_core() {
 	hostname="lineos"
 }
 
-profile_lineos_super_lite_gui() {
+profile_lineos_super_lite_desktop() {
 	profile_lineos_super_lite_core
-	title="LineOS Super Lite (gui)"
-	desc="JWM window manager + minimal apps, ~150 MB. Runs from ~96 MB RAM."
-	profile_abbrev="lineos-gui"
-	kernel_cmdline="unionfs_size=1G console=tty0"
+	title="LineOS Super Lite (desktop)"
+	desc="XFCE desktop + Firefox + LineBrowser + apps. CD-sized."
+	profile_abbrev="lineos-desktop"
+	kernel_cmdline="unionfs_size=2G console=tty0"
 	initfs_features="$initfs_features drm"
-	apks="$_lineos_super_lite_gui_pkgs"
+	apks="$_lineos_super_lite_desktop_pkgs"
 }
 
 profile_lineos_super_lite_rescue() {
 	profile_lineos_super_lite_core
 	title="LineOS Super Lite (rescue)"
-	desc="Rescue tools: testdisk, parted, ddrescue. ~120 MB."
+	desc="Rescue: testdisk, parted, ddrescue, LVM, RAID, SMART."
 	profile_abbrev="lineos-rescue"
 	apks="$_lineos_super_lite_rescue_pkgs"
 }

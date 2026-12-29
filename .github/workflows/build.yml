@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [core, gui, rescue]
+        variant: [core, desktop, rescue]
         arch: [x86_64]
     container:
       image: alpine:3.22

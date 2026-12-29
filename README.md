@@ -16,15 +16,15 @@ LineOS Lite already runs on old hardware. Super Lite goes one step further for:
 
 ## Hardware targets
 
-| Resource | Minimum | Recommended |
+| Resource | core (text) | desktop (XFCE) |
 |---|---|---|
-| CPU | Pentium II @ 233 MHz / ARMv6 | 1 GHz single-core |
-| RAM | 32 MB | 128 MB |
-| Storage | 100 MB (text mode) | 500 MB (with GUI) |
-| GPU | VGA text mode | 800×600 framebuffer |
+| CPU | Pentium II @ 233 MHz / ARMv6 | 1 GHz dual-core |
+| RAM | 128 MB minimum, 256 MB recommended | 512 MB minimum, 1 GB recommended |
+| Storage | 300 MB | 1.5 GB |
+| GPU | VGA text mode | 1024×768, VESA or Intel/AMD/Nouveau |
 | Architecture | `x86`, `x86_64`, `armhf`, `armv7`, `aarch64` | — |
 
-A GUI build (JWM window manager) adds ~60 MB.
+Live-boot from a CD works for both; installation to disk is recommended for the desktop edition.
 
 ## What's inside
 
@@ -39,11 +39,13 @@ A GUI build (JWM window manager) adds ~60 MB.
 
 ## Image variants
 
-Each release ships three variants:
+Each release ships three variants, all sized to fit on a standard 700 MB CD-R:
 
-- `lineos-super-lite-x.y-<arch>-core.iso` — text-mode only (~90 MB)
-- `lineos-super-lite-x.y-<arch>-gui.iso` — JWM + minimal apps (~150 MB)
-- `lineos-super-lite-x.y-<arch>-rescue.iso` — rescue tools, `testdisk`, `parted`, `ddrescue` (~120 MB)
+- `lineos-super-lite-x.y-<arch>-core.iso` — text-mode with full drivers, firmware, networking, SSH, Bluetooth (~150-200 MB)
+- `lineos-super-lite-x.y-<arch>-desktop.iso` — XFCE desktop, Firefox, VLC, Thunar, GPU/WiFi firmware, LineBrowser installed at first boot (~600-700 MB)
+- `lineos-super-lite-x.y-<arch>-rescue.iso` — core + partitioning/recovery tools: `testdisk`, `parted`, `ddrescue`, LVM, RAID, SMART (~200-250 MB)
+
+The desktop ISO autologs into XFCE as user `lineos` (password `lineos`), with LineBrowser available on the applications menu once the first-boot installer has fetched it from https://github.com/line-inc/linebrowser/releases.
 
 ## Building the image
 
