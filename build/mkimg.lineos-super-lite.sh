@@ -209,49 +209,69 @@ profile_lineos_super_lite_family() {
 }
 
 # ---- all-in-one (every edition's apps in one ISO, <650 MB) ----
-# Combines core + desktop + server + kid-friendly edu apps + rescue tools.
-# Drops the heaviest family games (Minetest/Xonotic/Simutrans ~500 MB) and
-# Stellarium so the ISO fits a 650 MB CD. Docker optional (included).
-_lineos_super_lite_all_pkgs="$_lineos_super_lite_desktop_pkgs
+# Aggressive trim: desktop + light server tools + light rescue tools only.
+# Anything heavier (docker, nginx, LibreOffice, tuxpaint) is one `apk add` away.
+_lineos_super_lite_all_pkgs="$_lineos_super_lite_core_pkgs
+	linux-firmware-rtlwifi
+	linux-firmware-i915
+	xorg-server
+	xinit
+	xauth
+	xf86-input-libinput
+	xf86-video-vesa
+	xf86-video-fbdev
+	mesa-dri-gallium
+	mesa-gl
+	xfce4-session
+	xfwm4
+	xfce4-panel
+	xfdesktop
+	xfce4-settings
+	xfce4-appfinder
+	xfconf
+	xfce4-terminal
+	thunar
+	mousepad
+	ristretto
+	mpv
+	xarchiver
+	lightdm
+	lightdm-gtk-greeter
+	networkmanager
+	networkmanager-openrc
+	wpa_supplicant-openrc
+	dbus-x11
+	polkit
+	alsa-utils
+	alsa-ucm-conf
+	ttf-dejavu
+	xdg-utils
 	bash
 	sudo
 	htop
 	tmux
 	git
-	jq
 	rsync
 	openssh-server
 	openssh-server-pam
 	fail2ban
 	fail2ban-openrc
-	chrony
-	chrony-openrc
-	cronie
-	cronie-openrc
 	nftables
 	nftables-openrc
-	nginx
-	nginx-openrc
-	sqlite
+	cronie
+	cronie-openrc
+	chrony
+	chrony-openrc
 	e2fsprogs-extra
-	f2fs-tools
-	btrfs-progs
-	xfsprogs
 	ntfs-3g-progs
 	exfatprogs
 	parted
-	sfdisk
 	gptfdisk
 	testdisk
 	ddrescue
 	cryptsetup
-	lvm2
-	mdadm
 	smartmontools
-	hdparm
 	nvme-cli
-	tuxpaint
-	dnsmasq
 "
 
 profile_lineos_super_lite_all() {
