@@ -33,9 +33,20 @@ jobs:
         run: |
           apk update
           apk add --no-cache \
-            alpine-sdk alpine-conf build-base \
+            alpine-sdk alpine-conf abuild build-base \
             syslinux grub-bios squashfs-tools xorriso dosfstools \
             mtools rsync sudo git bash coreutils
+
+      - name: Generate APK signing key
+        shell: sh
+        run: |
+          # Non-interactive key generation + install into /etc/apk/keys
+          mkdir -p "$HOME/.abuild"
+          abuild-keygen -an
+          # Install the public key as trusted so apk accepts our signed index
+          cp "$HOME/.abuild"/*.rsa.pub /etc/apk/keys/ 2>/dev/null || true
+          # Ensure PACKAGER_PRIVKEY is exported to subsequent steps
+          grep PACKAGER_PRIVKEY "$HOME/.abuild/abuild.conf" >> "$GITHUB_ENV"
 
       - name: Checkout LineOS Super Lite
         uses: actions/checkout@v5
