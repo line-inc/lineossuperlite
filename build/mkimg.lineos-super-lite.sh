@@ -86,6 +86,8 @@ profile_lineos_super_lite_core() {
 	initfs_features="ata base cdrom ext4 keymap kms mmc nvme raid scsi squashfs usb virtio"
 	apkovl="genapkovl-lineos.sh"
 	apks="$_lineos_super_lite_core_pkgs"
+	modloop_sign="no"
+	hostname="lineos"
 }
 
 profile_lineos_super_lite_gui() {
