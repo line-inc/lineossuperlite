@@ -143,8 +143,6 @@ _lineos_super_lite_server_pkgs="$_lineos_super_lite_core_pkgs
 _lineos_super_lite_family_pkgs="$_lineos_super_lite_desktop_pkgs
 	gcompris-qt
 	tuxpaint
-	tuxmath
-	tuxtype
 	kolourpaint
 	stellarium
 	kalzium
@@ -155,7 +153,6 @@ _lineos_super_lite_family_pkgs="$_lineos_super_lite_desktop_pkgs
 	minetest
 	simutrans
 	xonotic
-	timekpr-next
 	dnsmasq
 	bash
 "
@@ -206,7 +203,7 @@ profile_lineos_super_lite_server() {
 profile_lineos_super_lite_family() {
 	profile_lineos_super_lite_desktop
 	title="LineOS Super Lite (family)"
-	desc="Desktop + GCompris, Tux suite, timekpr, dnsmasq. ~500 MB."
+	desc="Desktop + GCompris, Tux Paint, KDE Edu, dnsmasq. ~500 MB."
 	profile_abbrev="lineos-family"
 	apks="$_lineos_super_lite_family_pkgs"
 }
@@ -255,14 +252,11 @@ _lineos_super_lite_all_pkgs="$_lineos_super_lite_desktop_pkgs
 	nvme-cli
 	gcompris-qt
 	tuxpaint
-	tuxmath
-	tuxtype
 	kolourpaint
 	kgeography
 	kturtle
 	klettres
 	kanagram
-	timekpr-next
 	dnsmasq
 "
 
