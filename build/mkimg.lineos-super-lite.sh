@@ -210,3 +210,66 @@ profile_lineos_super_lite_family() {
 	profile_abbrev="lineos-family"
 	apks="$_lineos_super_lite_family_pkgs"
 }
+
+# ---- all-in-one (every edition's apps in one ISO, <650 MB) ----
+# Combines core + desktop + server + kid-friendly edu apps + rescue tools.
+# Drops the heaviest family games (Minetest/Xonotic/Simutrans ~500 MB) and
+# Stellarium so the ISO fits a 650 MB CD. Docker optional (included).
+_lineos_super_lite_all_pkgs="$_lineos_super_lite_desktop_pkgs
+	bash
+	sudo
+	htop
+	tmux
+	git
+	jq
+	rsync
+	openssh-server
+	openssh-server-pam
+	fail2ban
+	fail2ban-openrc
+	chrony
+	chrony-openrc
+	cronie
+	cronie-openrc
+	nftables
+	nftables-openrc
+	nginx
+	nginx-openrc
+	sqlite
+	e2fsprogs-extra
+	f2fs-tools
+	btrfs-progs
+	xfsprogs
+	ntfs-3g-progs
+	exfatprogs
+	parted
+	sfdisk
+	gptfdisk
+	testdisk
+	ddrescue
+	cryptsetup
+	lvm2
+	mdadm
+	smartmontools
+	hdparm
+	nvme-cli
+	gcompris-qt
+	tuxpaint
+	tuxmath
+	tuxtype
+	kolourpaint
+	kgeography
+	kturtle
+	klettres
+	kanagram
+	timekpr-next
+	dnsmasq
+"
+
+profile_lineos_super_lite_all() {
+	profile_lineos_super_lite_desktop
+	title="LineOS Super Lite (all-in-one)"
+	desc="Everything in one ISO: desktop + server + edu + rescue. <650 MB."
+	profile_abbrev="lineos-all"
+	apks="$_lineos_super_lite_all_pkgs"
+}
