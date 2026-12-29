@@ -18,13 +18,26 @@ LineOS Lite already runs on old hardware. Super Lite goes one step further for:
 
 | Resource | core (text) | desktop (XFCE) |
 |---|---|---|
-| CPU | Pentium II @ 233 MHz / ARMv6 | 1 GHz dual-core |
-| RAM | 128 MB minimum, 256 MB recommended | 512 MB minimum, 1 GB recommended |
-| Storage | 300 MB | 1.5 GB |
-| GPU | VGA text mode | 1024×768, VESA or Intel/AMD/Nouveau |
+| CPU | Pentium II @ 233 MHz / ARMv6 | Pentium III @ 500 MHz |
+| RAM | 32 MB minimum, 64 MB recommended | 192 MB minimum, 256 MB recommended |
+| Storage | 150 MB | 500 MB |
+| GPU | VGA text mode | 800×600 VESA |
 | Architecture | `x86`, `x86_64`, `armhf`, `armv7`, `aarch64` | — |
 
-Live-boot from a CD works for both; installation to disk is recommended for the desktop edition.
+Live-boot works for both; the desktop edition still fits on one 700 MB CD with room to spare.
+
+## Size comparison
+
+| Distribution | ISO size | Desktop |
+|---|---|---|
+| **LineOS Super Lite (core)** | **~70 MB** | none |
+| **LineOS Super Lite (desktop)** | **~250 MB** | XFCE |
+| Tiny Core | 16 MB | FLWM (no package support) |
+| SliTaz | 50 MB | LXDE |
+| Puppy Linux | 300 MB | JWM |
+| antiX | 700 MB | IceWM |
+| LineOS Lite | 1.5 GB | XFCE |
+| Ubuntu Mini | 2.5 GB | GNOME |
 
 ## What's inside
 
@@ -34,18 +47,20 @@ Live-boot from a CD works for both; installation to disk is recommended for the 
 - **Networking**: `wpa_supplicant`, `dhcpcd`, `iproute2-minimal`
 - **Shell**: `ash` (default), `bash` installable with `apk add bash`
 - **Editor**: `vi` (busybox) + `nano` installable
-- **Optional GUI** (image variant `-gui`): `xorg-server`, `jwm`, `pcmanfm`, `xterm`, `netsurf`
+- **Optional desktop** (image variant `-desktop`): minimal XFCE, LightDM, Thunar, Mousepad, Ristretto, mpv
 - **Package updates**: `apk update && apk upgrade` — fully supported, online
 
 ## Image variants
 
-Each release ships three variants, all sized to fit on a standard 700 MB CD-R:
+Each release ships three variants, all way smaller than LineOS Lite:
 
-- `lineos-super-lite-x.y-<arch>-core.iso` — text-mode with full drivers, firmware, networking, SSH, Bluetooth (~150-200 MB)
-- `lineos-super-lite-x.y-<arch>-desktop.iso` — XFCE desktop, apps (VLC, Audacious, GIMP, Inkscape, Geany, Zathura, GParted), printing (CUPS + HPLIP), scanning (SANE + Simple Scan), full GPU/WiFi/Bluetooth firmware. **LineBrowser** fetched from the latest Line Inc. release at first boot (~600-700 MB)
-- `lineos-super-lite-x.y-<arch>-rescue.iso` — core + partitioning/recovery tools: `testdisk`, `parted`, `ddrescue`, LVM, RAID, SMART (~200-250 MB)
+- `lineos-super-lite-x.y-<arch>-core.iso` — **~70 MB**. Text-mode with the essentials: kernel-lts, minimal firmware (Realtek NIC, Intel/AMD microcode), `dhcpcd`, `wpa_supplicant`, `openssh-client`, `nano`, `wget`. Install anything else with `apk add`.
+- `lineos-super-lite-x.y-<arch>-desktop.iso` — **~250 MB**. Minimal XFCE (session, panel, desktop, thunar, terminal, settings), `mousepad`, `ristretto`, `mpv`, `xarchiver`, LightDM autologin, PolicyKit, NetworkManager, common WiFi firmware. **LineBrowser** installed from the latest Line Inc. release on first boot.
+- `lineos-super-lite-x.y-<arch>-rescue.iso` — **~120 MB**. Core + `testdisk`, `parted`, `ddrescue`, `cryptsetup`, `lvm2`, `mdadm`, `smartmontools`, `ntfs-3g`, `btrfs-progs`, `xfsprogs`, `exfatprogs`, `nvme-cli`.
 
 The desktop ISO autologs into XFCE as user `lineos` (password `lineos`).
+
+Anything not bundled is one `apk add <package>` away from the full Alpine ecosystem (~28,600 packages) — including Firefox, Chromium, LibreOffice, GIMP, CUPS, etc. The ISO stays tiny on purpose; the box stays installable.
 
 ## Building the image
 
