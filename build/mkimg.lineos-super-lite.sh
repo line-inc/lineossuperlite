@@ -108,6 +108,58 @@ _lineos_super_lite_rescue_pkgs="$_lineos_super_lite_core_pkgs
 	bash
 "
 
+# ---- server (headless server stack) ----
+_lineos_super_lite_server_pkgs="$_lineos_super_lite_core_pkgs
+	openssh-server
+	openssh-server-pam
+	bash
+	sudo
+	htop
+	tmux
+	rsync
+	curl
+	git
+	fail2ban
+	fail2ban-openrc
+	chrony
+	chrony-openrc
+	logrotate
+	cronie
+	cronie-openrc
+	nftables
+	nftables-openrc
+	iptables
+	nginx
+	nginx-openrc
+	certbot
+	docker
+	docker-openrc
+	docker-cli-compose
+	sqlite
+	jq
+"
+
+# ---- family (desktop + kid-safe + educational) ----
+_lineos_super_lite_family_pkgs="$_lineos_super_lite_desktop_pkgs
+	gcompris-qt
+	tuxpaint
+	tuxmath
+	tuxtype
+	kolourpaint
+	stellarium
+	kalzium
+	kgeography
+	kturtle
+	klettres
+	kanagram
+	minetest
+	simutrans
+	xonotic
+	timekpr-next
+	dnsmasq
+	bash
+"
+
 profile_lineos_super_lite_core() {
 	profile_base
 	title="LineOS Super Lite (core)"
@@ -141,4 +193,20 @@ profile_lineos_super_lite_rescue() {
 	desc="Rescue: testdisk, parted, ddrescue, LVM, RAID, SMART. ~120 MB."
 	profile_abbrev="lineos-rescue"
 	apks="$_lineos_super_lite_rescue_pkgs"
+}
+
+profile_lineos_super_lite_server() {
+	profile_lineos_super_lite_core
+	title="LineOS Super Lite (server)"
+	desc="Headless: nginx, docker, fail2ban, nftables, cronie. ~180 MB."
+	profile_abbrev="lineos-server"
+	apks="$_lineos_super_lite_server_pkgs"
+}
+
+profile_lineos_super_lite_family() {
+	profile_lineos_super_lite_desktop
+	title="LineOS Super Lite (family)"
+	desc="Desktop + GCompris, Tux suite, timekpr, dnsmasq. ~500 MB."
+	profile_abbrev="lineos-family"
+	apks="$_lineos_super_lite_family_pkgs"
 }

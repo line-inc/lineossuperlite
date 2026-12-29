@@ -52,15 +52,19 @@ Live-boot works for both; the desktop edition still fits on one 700 MB CD with r
 
 ## Image variants
 
-Each release ships three variants, all way smaller than LineOS Lite:
+Five editions, each matching one from the LineOS / LineOS Lite line-up:
 
-- `lineos-super-lite-x.y-<arch>-core.iso` — **~70 MB**. Text-mode with the essentials: kernel-lts, minimal firmware (Realtek NIC, Intel/AMD microcode), `dhcpcd`, `wpa_supplicant`, `openssh-client`, `nano`, `wget`. Install anything else with `apk add`.
-- `lineos-super-lite-x.y-<arch>-desktop.iso` — **~250 MB**. Minimal XFCE (session, panel, desktop, thunar, terminal, settings), `mousepad`, `ristretto`, `mpv`, `xarchiver`, LightDM autologin, PolicyKit, NetworkManager, common WiFi firmware. **LineBrowser** installed from the latest Line Inc. release on first boot.
-- `lineos-super-lite-x.y-<arch>-rescue.iso` — **~120 MB**. Core + `testdisk`, `parted`, `ddrescue`, `cryptsetup`, `lvm2`, `mdadm`, `smartmontools`, `ntfs-3g`, `btrfs-progs`, `xfsprogs`, `exfatprogs`, `nvme-cli`.
+| Edition | ISO | Target | What's inside |
+|---|---|---|---|
+| **core** | **~70 MB** | Pentium II, 32 MB RAM, SBCs, VMs | kernel-lts, minimal firmware, `dhcpcd`, `wpa_supplicant`, `openssh-client`, `nano`, `wget` |
+| **desktop** | **~250 MB** | Old PCs, daily driver | Minimal XFCE (session/panel/wm/settings/thunar/terminal), mousepad, ristretto, mpv, xarchiver, LightDM autologin, NetworkManager, **LineBrowser** (first-boot) |
+| **server** | **~180 MB** | VPS, home server | openssh-server, nginx, docker + compose, certbot, fail2ban, nftables, cronie, chrony, htop, tmux, git |
+| **family** | **~500 MB** | Home / kid-friendly PC | desktop + GCompris, Tux suite (Paint/Math/Type), KDE Edu (Kalzium/KGeography/KTurtle/KLettres/Kanagram), Stellarium, Minetest, timekpr-next, dnsmasq content filter |
+| **rescue** | **~120 MB** | Recovery USB | testdisk, parted, ddrescue, cryptsetup, lvm2, mdadm, smartmontools, ntfs-3g, btrfs-progs, xfsprogs, exfatprogs, nvme-cli |
 
-The desktop ISO autologs into XFCE as user `lineos` (password `lineos`).
+The desktop and family ISOs autolog into XFCE as user `lineos` (password `lineos`).
 
-Anything not bundled is one `apk add <package>` away from the full Alpine ecosystem (~28,600 packages) — including Firefox, Chromium, LibreOffice, GIMP, CUPS, etc. The ISO stays tiny on purpose; the box stays installable.
+Anything not bundled is one `apk add <package>` away from the full Alpine ecosystem (~28,600 packages) — including Firefox, Chromium, LibreOffice, GIMP, CUPS, etc. The ISOs stay tiny on purpose; the box stays installable.
 
 ## Building the image
 
