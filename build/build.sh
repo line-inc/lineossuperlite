@@ -29,6 +29,7 @@ fi
 echo ">>> Wiring LineOS Super Lite profile into aports/scripts/"
 install -m 0755 "$root/build/mkimg.lineos-super-lite.sh" "$aports/scripts/"
 install -m 0755 "$root/build/genapkovl-lineos.sh" "$aports/scripts/"
+install -m 0644 "$root/build/assets/splash.mp4" "$aports/scripts/splash.mp4"
 
 mkdir -p "$out"
 

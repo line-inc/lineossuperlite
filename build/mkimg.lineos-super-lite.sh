@@ -250,13 +250,7 @@ _lineos_super_lite_all_pkgs="$_lineos_super_lite_desktop_pkgs
 	smartmontools
 	hdparm
 	nvme-cli
-	gcompris-qt
 	tuxpaint
-	kolourpaint
-	kgeography
-	kturtle
-	klettres
-	kanagram
 	dnsmasq
 "
 

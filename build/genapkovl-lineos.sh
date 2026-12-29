@@ -19,6 +19,9 @@ mkdir -p \
 	"$tmp/etc/runlevels/default" \
 	"$tmp/etc/local.d" \
 	"$tmp/usr/local/share/lineos" \
+	"$tmp/usr/local/bin" \
+	"$tmp/usr/share/lineos" \
+	"$tmp/usr/share/xsessions" \
 	"$tmp/root" \
 	"$tmp/home/lineos"
 
@@ -151,15 +154,45 @@ touch "$STATE"
 EOF
 chmod +x "$tmp/etc/local.d/10-lineos-firstboot.start"
 
-# ---- lightdm autologin into XFCE for the desktop variant (harmless on core/rescue) ----
+# ---- splash video (bundled in apkovl) ----
+# Source splash.mp4 is dropped into aports/scripts/ by build.sh.
+if [ -f "$(dirname "$0")/splash.mp4" ]; then
+	install -m 0644 "$(dirname "$0")/splash.mp4" "$tmp/usr/share/lineos/splash.mp4"
+fi
+
+# Launcher: plays the splash fullscreen with mpv, then starts XFCE
+cat > "$tmp/usr/local/bin/lineos-splash-session" <<'EOF'
+#!/bin/sh
+# Plays /usr/share/lineos/splash.mp4 fullscreen, then hands off to XFCE.
+if [ -f /usr/share/lineos/splash.mp4 ] && command -v mpv >/dev/null; then
+	mpv --fullscreen --no-audio --really-quiet \
+	    --no-input-default-bindings --input-conf=/dev/null \
+	    --no-osc --cursor-autohide=always --no-border \
+	    --loop-file=no /usr/share/lineos/splash.mp4 >/dev/null 2>&1 || true
+fi
+exec startxfce4
+EOF
+chmod +x "$tmp/usr/local/bin/lineos-splash-session"
+
+# Register as an X session so lightdm can launch it
+cat > "$tmp/usr/share/xsessions/lineos.desktop" <<'EOF'
+[Desktop Entry]
+Name=LineOS Super Lite
+Comment=XFCE with LineOS splash
+Exec=/usr/local/bin/lineos-splash-session
+Type=Application
+DesktopNames=XFCE
+EOF
+
+# ---- lightdm autologin into the LineOS splash session (harmless on core/rescue) ----
 mkdir -p "$tmp/etc/lightdm/lightdm.conf.d"
 cat > "$tmp/etc/lightdm/lightdm.conf.d/50-lineos.conf" <<'EOF'
 [Seat:*]
 autologin-user=lineos
-autologin-session=xfce
-user-session=xfce
+autologin-session=lineos
+user-session=lineos
 greeter-session=lightdm-gtk-greeter
 EOF
 
 # ---- assemble ----
-tar -c -C "$tmp" etc home root usr | gzip -9n > "${HOSTNAME}.apkovl.tar.gz"
+tar -c -C "$tmp" etc home root usr | gzip -9 > "${HOSTNAME}.apkovl.tar.gz"
