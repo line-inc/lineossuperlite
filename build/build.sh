@@ -2,19 +2,19 @@
 # LineOS Super Lite — ISO build entry point.
 #
 # Usage: ./build/build.sh <variant> <arch>
-#   variant : core | gui | rescue
+#   variant : core | desktop | server | family | rescue | all
 #   arch    : x86_64 | x86 | aarch64 | armv7
 #
 # Needs Alpine Linux host (bare-metal, VM, or docker.io/alpine:latest)
 # with: apk add alpine-sdk alpine-conf build-base syslinux grub-bios \
 #              squashfs-tools xorriso rsync sudo git
 
-variant="${1:-core}"
+variant="${1:-all}"
 arch="${2:-x86_64}"
 
 case "$variant" in
-	core|gui|rescue) ;;
-	*) echo "unknown variant: $variant (expected core|gui|rescue)" >&2; exit 2;;
+	core|desktop|server|family|rescue|all) ;;
+	*) echo "unknown variant: $variant (expected core|desktop|server|family|rescue|all)" >&2; exit 2;;
 esac
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
