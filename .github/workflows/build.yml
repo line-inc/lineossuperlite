@@ -40,9 +40,16 @@ jobs:
       - name: Checkout LineOS Super Lite
         uses: actions/checkout@v5
 
-      - name: Checkout aports (shallow)
-        run: |
-          git clone --depth 1 https://gitlab.alpinelinux.org/alpine/aports /tmp/aports
+      - name: Checkout aports (shallow, via GitHub mirror)
+        uses: actions/checkout@v5
+        with:
+          repository: alpinelinux/aports
+          ref: master
+          path: aports
+          fetch-depth: 1
+
+      - name: Move aports to /tmp
+        run: mv aports /tmp/aports
 
       - name: Build ISO
         shell: sh

@@ -22,8 +22,8 @@ aports="${APORTS_DIR:-$HOME/aports}"
 out="${OUT_DIR:-$root/out}"
 
 if [ ! -d "$aports" ]; then
-	echo ">>> Cloning aports into $aports"
-	git clone --depth 1 https://gitlab.alpinelinux.org/alpine/aports "$aports"
+	echo ">>> Cloning aports (via GitHub mirror) into $aports"
+	git clone --depth 1 https://github.com/alpinelinux/aports "$aports"
 fi
 
 echo ">>> Wiring LineOS Super Lite profile into aports/scripts/"
