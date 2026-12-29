@@ -79,7 +79,7 @@ cat > "$tmp/etc/motd" <<'EOF'
 
 EOF
 
-# ---- first-boot: finalize setup (user, LineBrowser) ----
+# ---- first-boot: finalize setup (user, sudo, groups) ----
 cat > "$tmp/etc/local.d/10-lineos-firstboot.start" <<'EOF'
 #!/bin/sh
 # Runs once on first boot (removed on success)
@@ -93,12 +93,12 @@ if ! id lineos >/dev/null 2>&1; then
 	addgroup -S lineos 2>/dev/null
 	adduser -D -s /bin/bash -G lineos lineos
 	echo 'lineos:lineos' | chpasswd
-	for g in wheel audio video input disk cdrom netdev plugdev; do
+	for g in wheel audio video input disk cdrom netdev plugdev lp scanner; do
 		addgroup lineos "$g" 2>/dev/null || true
 	done
 fi
 
-# Sudoers for wheel (apk add sudo if not present)
+# Sudoers for wheel
 if ! command -v sudo >/dev/null; then
 	apk add --no-cache sudo 2>/dev/null
 fi
@@ -107,33 +107,43 @@ if [ -f /etc/sudoers ] && ! grep -q '^%wheel' /etc/sudoers; then
 fi
 
 # LineBrowser: fetch latest Linux release from GitHub, install to /opt
+# Uses gcompat so an Electron glibc build runs on musl.
 if [ ! -x /opt/linebrowser/linebrowser ] && command -v wget >/dev/null; then
+	apk add --no-cache gcompat libstdc++ nss gtk+3.0 libxss alsa-lib 2>/dev/null
 	mkdir -p /opt/linebrowser
-	# Grab latest tag's asset list; pick the first linux tarball
 	api=https://api.github.com/repos/line-inc/linebrowser/releases/latest
 	url=$(wget -qO- "$api" 2>/dev/null | \
-	      grep -oE '"browser_download_url":[[:space:]]*"[^"]+linux[^"]*\.(tar\.gz|tar\.xz|AppImage)"' | \
+	      grep -oE '"browser_download_url":[[:space:]]*"[^"]+linux[^"]*\.(tar\.gz|tar\.xz|AppImage|apk)"' | \
 	      head -1 | sed 's/.*"\(http[^"]*\)".*/\1/')
 	if [ -n "$url" ]; then
 		cd /opt/linebrowser
-		wget -q "$url" -O lb.download 2>/dev/null && {
+		if wget -q "$url" -O lb.download 2>/dev/null; then
 			case "$url" in
-				*.tar.gz)  tar -xzf lb.download --strip-components=1 ;;
-				*.tar.xz)  tar -xJf lb.download --strip-components=1 ;;
-				*.AppImage) mv lb.download linebrowser; chmod +x linebrowser ;;
+				*.tar.gz)   tar -xzf lb.download --strip-components=1 ;;
+				*.tar.xz)   tar -xJf lb.download --strip-components=1 ;;
+				*.AppImage) mv lb.download linebrowser ; chmod +x linebrowser ;;
+				*.apk)      apk add --allow-untrusted lb.download ;;
 			esac
 			rm -f lb.download
+			# Pick the executable: the extracted binary named 'linebrowser' or similar
+			if [ ! -x /opt/linebrowser/linebrowser ]; then
+				cand=$(find /opt/linebrowser -maxdepth 2 -type f -name 'linebrowser*' -perm -u+x | head -1)
+				[ -n "$cand" ] && ln -sf "$cand" /opt/linebrowser/linebrowser
+			fi
 			# Desktop entry
+			mkdir -p /usr/share/applications
 			cat > /usr/share/applications/linebrowser.desktop <<'DESK'
 [Desktop Entry]
 Type=Application
 Name=Line Browser
+Comment=Line Inc.'s browser
 Exec=/opt/linebrowser/linebrowser %U
 Icon=web-browser
 Categories=Network;WebBrowser;
 Terminal=false
+MimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;
 DESK
-		}
+		fi
 	fi
 fi
 

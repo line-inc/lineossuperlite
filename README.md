@@ -42,10 +42,10 @@ Live-boot from a CD works for both; installation to disk is recommended for the 
 Each release ships three variants, all sized to fit on a standard 700 MB CD-R:
 
 - `lineos-super-lite-x.y-<arch>-core.iso` — text-mode with full drivers, firmware, networking, SSH, Bluetooth (~150-200 MB)
-- `lineos-super-lite-x.y-<arch>-desktop.iso` — XFCE desktop, Firefox, VLC, Thunar, GPU/WiFi firmware, LineBrowser installed at first boot (~600-700 MB)
+- `lineos-super-lite-x.y-<arch>-desktop.iso` — XFCE desktop, apps (VLC, Audacious, GIMP, Inkscape, Geany, Zathura, GParted), printing (CUPS + HPLIP), scanning (SANE + Simple Scan), full GPU/WiFi/Bluetooth firmware. **No bundled browser** — install your preferred one with `apk add firefox-esr` or `apk add chromium` (~600-700 MB)
 - `lineos-super-lite-x.y-<arch>-rescue.iso` — core + partitioning/recovery tools: `testdisk`, `parted`, `ddrescue`, LVM, RAID, SMART (~200-250 MB)
 
-The desktop ISO autologs into XFCE as user `lineos` (password `lineos`), with LineBrowser available on the applications menu once the first-boot installer has fetched it from https://github.com/line-inc/linebrowser/releases.
+The desktop ISO autologs into XFCE as user `lineos` (password `lineos`).
 
 ## Building the image
 

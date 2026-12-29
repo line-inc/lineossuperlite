@@ -79,23 +79,29 @@ _lineos_super_lite_core_pkgs="
 	linux-firmware-bluetooth
 "
 
-# ---- desktop (XFCE + apps + LineBrowser) ----
+# ---- desktop (XFCE + apps, no bundled browser) ----
 _lineos_super_lite_desktop_pkgs="$_lineos_super_lite_core_pkgs
 	xorg-server
 	xorg-server-common
 	xinit
+	xauth
 	xf86-input-libinput
+	xf86-input-evdev
 	xf86-video-vesa
 	xf86-video-fbdev
 	xf86-video-intel
 	xf86-video-amdgpu
+	xf86-video-ati
 	xf86-video-nouveau
+	xf86-video-qxl
+	xf86-video-vmware
 	mesa
 	mesa-dri-gallium
 	mesa-gl
 	mesa-egl
 	mesa-gles
 	mesa-va-gallium
+	mesa-vdpau-gallium
 	xfce4
 	xfce4-terminal
 	xfce4-screensaver
@@ -103,24 +109,34 @@ _lineos_super_lite_desktop_pkgs="$_lineos_super_lite_core_pkgs
 	xfce4-pulseaudio-plugin
 	xfce4-power-manager
 	xfce4-whiskermenu-plugin
+	xfce4-screenshooter
+	xfce4-taskmanager
+	xfce4-clipman-plugin
+	xfce4-settings
 	thunar
 	thunar-archive-plugin
+	thunar-volman
 	xarchiver
 	mousepad
 	ristretto
 	parole
+	galculator
 	lightdm
 	lightdm-gtk-greeter
 	networkmanager-openrc
 	network-manager-applet
 	wpa_supplicant-openrc
 	bluez-openrc
+	blueman
 	dbus-x11
 	polkit
 	polkit-gnome
 	gvfs
 	gvfs-fuse
 	gvfs-smb
+	gvfs-mtp
+	gvfs-gphoto2
+	udisks2
 	pipewire
 	pipewire-pulse
 	pipewire-alsa
@@ -128,9 +144,32 @@ _lineos_super_lite_desktop_pkgs="$_lineos_super_lite_core_pkgs
 	alsa-utils
 	alsa-ucm-conf
 	pavucontrol
-	firefox-esr
+	pamixer
 	vlc
-	gpicview
+	audacious
+	audacious-plugins
+	gimp
+	inkscape
+	geany
+	zathura
+	zathura-pdf-poppler
+	gparted
+	baobab
+	cups
+	cups-openrc
+	cups-client
+	cups-filters
+	cups-pdf
+	hplip
+	system-config-printer
+	sane
+	simple-scan
+	tlp
+	tlp-openrc
+	acpid
+	acpid-openrc
+	fcitx5
+	fcitx5-gtk
 	ttf-dejavu
 	ttf-liberation
 	ttf-dejavu-emoji
@@ -142,6 +181,7 @@ _lineos_super_lite_desktop_pkgs="$_lineos_super_lite_core_pkgs
 	zenity
 	xdg-utils
 	xdg-user-dirs
+	nautilus-sendto
 "
 
 # ---- rescue (core + disk tools) ----
