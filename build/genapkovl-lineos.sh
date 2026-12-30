@@ -188,6 +188,7 @@ cat > "$tmp/etc/inittab" <<'EOF'
 ::sysinit:/sbin/openrc sysinit
 ::sysinit:/sbin/openrc boot
 ::wait:/sbin/openrc default
+::wait:/usr/local/sbin/lineos-install-desktop
 tty1::respawn:/sbin/getty -n -l /usr/local/sbin/lineos-autologin 38400 tty1
 tty2::respawn:/sbin/getty 38400 tty2
 tty3::respawn:/sbin/getty 38400 tty3
@@ -594,68 +595,51 @@ greeter-session=lightdm-gtk-greeter
 EOF
 
 # ---- First-run installer: pull LineEnvironment packages into the live rootfs
-# Alpine's live init does NOT run `apk add` against /etc/apk/world; packages
-# shipped in the ISO's local repo stay on disk unless something installs them.
-# This local.d script runs once at boot (before tty1 becomes usable) and
-# installs the full LineEnvironment set from the on-ISO repo (offline).
-cat > "$tmp/etc/local.d/20-lineos-install-desktop.start" <<'EOF'
+# BEFORE getty starts tty1, so by the time lineos logs in, startx works.
+# Alpine's live init does NOT run `apk add` against /etc/apk/world.
+# We hook this as a sysinit entry in inittab (added below) so it blocks
+# boot until done — local.d is too late (races with getty).
+mkdir -p "$tmp/usr/local/sbin"
+cat > "$tmp/usr/local/sbin/lineos-install-desktop" <<'EOF'
 #!/bin/sh
-# Only run once; marker survives a reboot of the live ISO when the user
-# persists state, and is a no-op in the ephemeral case.
+# Install LineEnvironment packages from the on-ISO repo (offline).
+# Runs as init step, as root. Idempotent.
 set +e
 STATE=/var/lib/lineos/desktop-installed
 [ -f "$STATE" ] && exit 0
 mkdir -p /var/lib/lineos
-
-# Quick noop if nothing is missing (keeps restarts fast)
-if command -v jwm >/dev/null && command -v tint2 >/dev/null; then
+# Already present? skip
+if command -v jwm >/dev/null && command -v tint2 >/dev/null && command -v startx >/dev/null; then
 	touch "$STATE"; exit 0
 fi
-
+# Show banner on all VTs so user sees what's happening
+for vt in /dev/tty1 /dev/tty2 /dev/tty3; do
+	[ -w "$vt" ] && printf '\n\n  Installing LineEnvironment packages, please wait ~60s...\n\n' > "$vt"
+done 2>/dev/null
 # Install from the on-ISO apk repo (no network needed).
-apk --no-progress add $(cat /etc/apk/world) 2>&1 | tail -5 || true
+/sbin/apk --no-progress --quiet add $(cat /etc/apk/world) >/var/log/lineos-install.log 2>&1
+rc=$?
 touch "$STATE"
+exit $rc
 EOF
-chmod +x "$tmp/etc/local.d/20-lineos-install-desktop.start"
+chmod +x "$tmp/usr/local/sbin/lineos-install-desktop"
 
 # ---- TTY-autostart LineEnvironment on boot (no lightdm needed) ----
 # When lightdm is absent (LineEnvironment variant, ~60 MB idle budget) the
 # user auto-logs into tty1 and startx runs jwm.
 cat >> "$tmp/home/lineos/.profile" <<'EOF'
 
-# LineEnvironment: on first login on tty1 (no DM), install the desktop
-# packages from the on-ISO repo (offline, no network needed), then startx.
-# Alpine's live init doesn't auto-install /etc/apk/world, so we do it here.
+# LineEnvironment: start X on tty1 autologin. The package install has
+# already been handled by /usr/local/sbin/lineos-install-desktop as an
+# inittab ::wait: step, so startx must exist by the time we get here.
 if [ -z "$DISPLAY" ] && [ "$(tty)" = /dev/tty1 ] && ! pidof lightdm >/dev/null 2>&1; then
-	if ! command -v jwm >/dev/null 2>&1; then
-		clear
-		cat <<'BANNER'
-     _      _             ___  ____
-    | |    (_)           / _ \/ ___|
-    | |     _ _ __   ___| | | \___ \
-    | |    | | '_ \ / _ \ | | |___) |
-    | |____| | | | |  __/ |_| |____/
-    \______/|_|_| |_|\___|\___/
-         LineOS Super Lite -- LineEnvironment
-BANNER
-		echo
-		echo "Installing LineEnvironment (one-time, ~60-90 seconds)..."
-		# apk add with the world list — /media/cdrom/apks is first in
-		# /etc/apk/repositories so this runs fully offline. We try doas
-		# first (NOPASSWD config baked in /etc/doas.d/lineos.conf) and
-		# fall back to sudo if doas isn't set up yet.
-		if command -v doas >/dev/null 2>&1; then
-			doas apk add --no-progress -q $(cat /etc/apk/world) 2>&1 | tail -5
-		else
-			sudo -n apk add --no-progress -q $(cat /etc/apk/world) 2>&1 | tail -5
-		fi
-	fi
-	if command -v jwm >/dev/null 2>&1; then
+	if command -v jwm >/dev/null 2>&1 && command -v startx >/dev/null 2>&1; then
 		exec startx /usr/local/bin/lineos-splash-session
 	else
 		echo
-		echo "!! LineEnvironment install failed. Try: sudo apk add jwm tint2 xorg-server xinit"
-		echo "   You can still use the terminal."
+		echo "!! LineEnvironment packages not installed (expected: jwm, startx)."
+		echo "   Check /var/log/lineos-install.log for the install log."
+		echo "   Try: doas /usr/local/sbin/lineos-install-desktop"
 	fi
 fi
 EOF
