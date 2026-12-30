@@ -95,6 +95,13 @@ bash
 nano
 wget
 curl
+grub
+grub-bios
+grub-efi
+efibootmgr
+parted
+sgdisk
+dosfstools
 EOF
 
 # ---- APK signing public key ----
@@ -202,11 +209,12 @@ EOF
 # ---- MOTD ----
 cat > "$tmp/etc/motd" <<'EOF'
 
- LineOS Super Lite
- -----------------
+ LineOS Super Lite 1.1
+ ---------------------
  Default user: lineos   Password: lineos
  Root login:   disabled (use sudo)
  Change pw:    passwd
+ Install:      doas lineos-setup  (archinstall-style CLI → GRUB on disk)
  Docs:         https://github.com/line-inc/lineossuperlite
 
 EOF
@@ -312,6 +320,7 @@ cat > "$tmp/etc/skel/.jwmrc" <<'EOF'
         <Program icon="system-file-manager" label="File Manager">pcmanfm</Program>
         <Program icon="system-run" label="Run a command...">dmenu_run -b -p "run: "</Program>
         <Separator/>
+        <Program icon="system-software-install" label="Install LineOS Super Lite...">xterm -T "LineOS Setup" -e doas lineos-setup</Program>
         <Program icon="preferences-desktop" label="LineEnvironment settings">pcmanfm</Program>
         <Separator/>
         <Restart label="Restart LineEnvironment"/>
@@ -650,6 +659,7 @@ echo "=== lineos-install-desktop at $(date) ===" > "$LOG"
 	ttf-dejavu ttf-liberation \
 	adwaita-icon-theme papirus-icon-theme \
 	network-manager-applet dunst scrot mpv xdg-utils \
+	grub grub-bios grub-efi efibootmgr parted sgdisk dosfstools \
 	bash nano >>"$LOG" 2>&1
 rc=$?
 echo "=== done rc=$rc ===" >> "$LOG"
@@ -670,13 +680,295 @@ if [ -z "$DISPLAY" ] && [ "$(tty)" = /dev/tty1 ] && ! pidof lightdm >/dev/null 2
 	if command -v jwm >/dev/null 2>&1 && command -v startx >/dev/null 2>&1; then
 		exec startx /usr/local/bin/lineos-splash-session
 	else
-		echo
-		echo "!! LineEnvironment packages not installed (expected: jwm, startx)."
-		echo "   Check /var/log/lineos-install.log for the install log."
-		echo "   Try: doas /usr/local/sbin/lineos-install-desktop"
+		# Core / text-mode variant: tell the user how to install
+		cat <<'LINEINFO'
+
+  ╔═══════════════════════════════════════════════════════╗
+  ║   LineOS Super Lite 1.1 — live session (text mode)    ║
+  ╚═══════════════════════════════════════════════════════╝
+
+    Install to disk:   doas lineos-setup
+    Read the welcome:  less /etc/motd
+    Shutdown:          doas poweroff
+
+LINEINFO
 	fi
 fi
 EOF
+
+# ---- lineos-setup: terminal installer (archinstall/void-style) ----
+# Wipes a target disk, partitions UEFI GPT (ESP + root) or BIOS MBR (/boot + root),
+# installs Alpine base + LineEnvironment, writes GRUB boot, creates lineos user.
+# Offers an opt-in for the boot splash animation (default: on).
+cat > "$tmp/usr/local/sbin/lineos-setup" <<'SETUPEOF'
+#!/bin/sh
+# LineOS Super Lite CLI installer. Run as root from the live ISO.
+#   doas lineos-setup
+set -eu
+
+C_RESET=$(printf '\033[0m')
+C_GREEN=$(printf '\033[38;2;57;198;83m')
+C_BOLD=$(printf '\033[1m')
+C_RED=$(printf '\033[31m')
+C_DIM=$(printf '\033[2m')
+
+info() { printf '%s::%s %s\n' "$C_GREEN" "$C_RESET" "$1"; }
+warn() { printf '%swarn:%s %s\n' "$C_RED" "$C_RESET" "$1" >&2; }
+die()  { printf '%serror:%s %s\n' "$C_RED" "$C_RESET" "$1" >&2; exit 1; }
+ask()  {
+	# $1=prompt, $2=default
+	printf '  %s' "$1"
+	[ -n "${2:-}" ] && printf ' [%s]' "$2"
+	printf ': '
+	read -r _r
+	[ -z "$_r" ] && _r="${2:-}"
+	printf '%s' "$_r"
+}
+ask_secret() {
+	printf '  %s: ' "$1"
+	stty -echo; read -r _r; stty echo; printf '\n'
+	printf '%s' "$_r"
+}
+confirm() {
+	printf '  %s [y/N]: ' "$1"; read -r _r
+	case "$_r" in [Yy]*) return 0 ;; *) return 1 ;; esac
+}
+
+banner() {
+	cat <<BANNER
+${C_GREEN}${C_BOLD}
+     ╔═══════════════════════════════════════╗
+     ║                                       ║
+     ║    LineOS Super Lite CLI Installer    ║
+     ║            by Line Inc.               ║
+     ║                                       ║
+     ╚═══════════════════════════════════════╝${C_RESET}
+
+Alpine-based installer. Nothing is written to disk until the summary
+page is confirmed. Hit Ctrl-C at any prompt to abort.
+
+BANNER
+}
+
+[ "$(id -u)" = 0 ] || die "Run as root: doas lineos-setup"
+[ -d /sys/firmware/efi ] && FIRMWARE=uefi || FIRMWARE=bios
+info "Detected firmware: $FIRMWARE"
+
+banner
+
+# ---- 1. Disk ----
+info "Available block devices:"
+lsblk -dpno NAME,SIZE,MODEL | grep -Ev 'loop|sr0|/dev/fd' || true
+echo
+DISK=$(ask "Target disk (will be WIPED)" "/dev/sda")
+[ -b "$DISK" ] || die "$DISK is not a block device."
+
+# ---- 2. Hostname / user / passwords ----
+HOST=$(ask "Hostname" "lineos")
+USER=$(ask "Username" "lineos")
+while :; do
+	PW1=$(ask_secret "Password for $USER")
+	PW2=$(ask_secret "Repeat password")
+	[ "$PW1" = "$PW2" ] && [ -n "$PW1" ] && break
+	warn "Passwords didn't match or were empty — try again."
+done
+ROOTPW=$(ask_secret "Root password (empty = same as $USER)")
+[ -z "$ROOTPW" ] && ROOTPW="$PW1"
+
+# ---- 3. Timezone ----
+TZ=$(ask "Timezone (Region/City)" "Europe/Bucharest")
+
+# ---- 4. Splash animation toggle (LineOS 1.1 feature) ----
+echo
+info "Boot animation (splash.mp4 by Line Inc.)"
+echo "  ${C_DIM}Plays the LineOS splash video fullscreen before the desktop"
+echo "  starts. Adds ~1 s on fast disks, ~3-5 s on spinning rust.${C_RESET}"
+if confirm "Enable boot animation on the installed system"; then
+	SPLASH=1
+else
+	SPLASH=0
+fi
+
+# ---- 5. Summary / confirm ----
+echo
+cat <<SUMMARY
+${C_BOLD}── Install summary ──${C_RESET}
+  Disk           : $DISK   ${C_RED}(will be erased)${C_RESET}
+  Firmware       : $FIRMWARE
+  Bootloader     : GRUB
+  Hostname       : $HOST
+  User           : $USER
+  Timezone       : $TZ
+  Boot animation : $([ "$SPLASH" = 1 ] && echo enabled || echo disabled)
+  Desktop        : LineEnvironment (JWM, Line-green theme)
+SUMMARY
+echo
+confirm "Write this to $DISK now" || { echo "Aborted."; exit 0; }
+
+# ---- 6. Partition ----
+info "Wiping and partitioning $DISK ..."
+swapoff -a 2>/dev/null || true
+umount -R /mnt 2>/dev/null || true
+wipefs -af "$DISK"
+sgdisk -Z "$DISK" >/dev/null 2>&1 || true
+
+case "$DISK" in
+	/dev/nvme*|/dev/mmcblk*) P1="${DISK}p1"; P2="${DISK}p2" ;;
+	*)                         P1="${DISK}1";   P2="${DISK}2" ;;
+esac
+
+if [ "$FIRMWARE" = uefi ]; then
+	# GPT: 300 MiB ESP + rest root
+	sgdisk -n 1:0:+300M -t 1:ef00 -c 1:"EFI"    "$DISK" >/dev/null
+	sgdisk -n 2:0:0     -t 2:8300 -c 2:"LINEOS" "$DISK" >/dev/null
+	partprobe "$DISK" 2>/dev/null || true; sleep 1
+	mkfs.vfat -F32 -n EFI "$P1" >/dev/null
+	mkfs.ext4 -F -L LINEOS "$P2" >/dev/null
+	mount "$P2" /mnt
+	mkdir -p /mnt/boot/efi
+	mount "$P1" /mnt/boot/efi
+else
+	# MBR: 200 MiB /boot + rest root
+	parted -s "$DISK" mklabel msdos
+	parted -s "$DISK" mkpart primary ext4 1MiB 201MiB
+	parted -s "$DISK" set 1 boot on
+	parted -s "$DISK" mkpart primary ext4 201MiB 100%
+	partprobe "$DISK" 2>/dev/null || true; sleep 1
+	mkfs.ext4 -F -L LINEOSBT "$P1" >/dev/null
+	mkfs.ext4 -F -L LINEOS   "$P2" >/dev/null
+	mount "$P2" /mnt
+	mkdir -p /mnt/boot
+	mount "$P1" /mnt/boot
+fi
+
+# ---- 7. Install base + LineEnvironment with apk --root ----
+info "Installing Alpine base + LineEnvironment (this takes a minute) ..."
+mkdir -p /mnt/etc/apk
+install -m 0644 /etc/apk/repositories /mnt/etc/apk/repositories
+
+APK_PKGS="alpine-base linux-lts mkinitfs
+	openrc dhcpcd wpa_supplicant iproute2-minimal iputils
+	tzdata ca-certificates nano wget openssh-client
+	e2fsprogs dosfstools parted sgdisk gptfdisk
+	networkmanager networkmanager-openrc wpa_supplicant-openrc
+	doas sudo bash curl
+	grub grub-bios"
+[ "$FIRMWARE" = uefi ] && APK_PKGS="$APK_PKGS grub-efi efibootmgr"
+APK_PKGS="$APK_PKGS
+	xorg-server xinit xauth
+	xf86-input-libinput xf86-video-vesa xf86-video-fbdev
+	mesa-dri-gallium mesa-gl dbus-x11 polkit
+	jwm jgmenu tint2 feh dmenu xterm pcmanfm
+	pamixer pavucontrol alsa-utils alsa-ucm-conf
+	ttf-dejavu ttf-liberation adwaita-icon-theme papirus-icon-theme
+	network-manager-applet dunst scrot mpv xdg-utils libxscrnsaver"
+
+/sbin/apk --root /mnt --initdb --no-progress add $APK_PKGS
+
+# ---- 8. System config ----
+info "Writing /etc/fstab, hostname, timezone ..."
+genfstab() {
+	printf 'UUID=%s  /           ext4  defaults,noatime  0  1\n' "$(blkid -s UUID -o value "$P2")"
+	if [ "$FIRMWARE" = uefi ]; then
+		printf 'UUID=%s  /boot/efi   vfat  defaults,noatime  0  2\n' "$(blkid -s UUID -o value "$P1")"
+	else
+		printf 'UUID=%s  /boot       ext4  defaults,noatime  0  2\n' "$(blkid -s UUID -o value "$P1")"
+	fi
+	printf 'tmpfs  /tmp  tmpfs  nosuid,nodev  0  0\n'
+}
+genfstab > /mnt/etc/fstab
+
+echo "$HOST" > /mnt/etc/hostname
+echo "$TZ"   > /mnt/etc/timezone
+
+# ---- 9. User + root passwords ----
+chroot /mnt /bin/sh -eu <<CHROOT
+# Networking defaults
+rc-update add networkmanager default >/dev/null 2>&1 || true
+rc-update add dbus      default >/dev/null 2>&1 || true
+rc-update add udev      sysinit >/dev/null 2>&1 || true
+
+# Timezone symlink
+ln -sf /usr/share/zoneinfo/"$TZ" /etc/localtime 2>/dev/null || true
+
+# Users
+adduser -D -s /bin/bash -G users,wheel "$USER"
+echo "$USER:$PW1" | chpasswd
+echo "root:$ROOTPW" | chpasswd
+
+# doas: wheel + user NOPASSWD
+mkdir -p /etc/doas.d
+printf 'permit nopass :wheel\npermit nopass %s\n' "$USER" > /etc/doas.d/lineos.conf
+chmod 0640 /etc/doas.d/lineos.conf
+
+# Copy LineEnvironment skel (jwm, tint2, dunst, jgmenu) to user home
+cp -a /etc/skel/. /home/$USER/ 2>/dev/null || true
+chown -R $USER:users /home/$USER
+CHROOT
+
+# ---- 10. Splash toggle ----
+if [ "$SPLASH" = 1 ]; then
+	# Copy splash.mp4 into installed system if present on live media
+	if [ -f /usr/share/lineos/splash.mp4 ]; then
+		mkdir -p /mnt/usr/share/lineos
+		cp /usr/share/lineos/splash.mp4 /mnt/usr/share/lineos/splash.mp4
+	fi
+else
+	# User opted out: remove the file so lineos-splash-session's
+	# `if [ -f ]` short-circuits straight to jwm. Keeps the launcher intact
+	# in case the user flips it on later with `doas touch /usr/share/lineos/splash.mp4`.
+	rm -f /mnt/usr/share/lineos/splash.mp4
+fi
+
+# Copy wallpaper if present
+[ -f /usr/share/lineos/wallpaper.jpg ] && {
+	mkdir -p /mnt/usr/share/lineos
+	cp /usr/share/lineos/wallpaper.jpg /mnt/usr/share/lineos/wallpaper.jpg
+}
+
+# Copy lineos-splash-session launcher
+install -m 0755 /usr/local/bin/lineos-splash-session /mnt/usr/local/bin/lineos-splash-session 2>/dev/null || true
+
+# ---- 11. GRUB ----
+info "Installing GRUB bootloader ..."
+# Bind mounts for grub-install + mkinitfs inside chroot
+for d in proc sys dev dev/pts run; do
+	mkdir -p /mnt/$d
+	mount --bind /$d /mnt/$d
+done
+
+if [ "$FIRMWARE" = uefi ]; then
+	chroot /mnt grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=LineOS --recheck
+else
+	chroot /mnt grub-install --target=i386-pc --recheck "$DISK"
+fi
+
+# GRUB config: short, Line-branded title
+mkdir -p /mnt/etc/default
+cat > /mnt/etc/default/grub <<GRUB
+GRUB_DISTRIBUTOR="LineOS Super Lite"
+GRUB_DEFAULT=0
+GRUB_TIMEOUT=3
+GRUB_CMDLINE_LINUX_DEFAULT="quiet"
+GRUB_DISABLE_SUBMENU=y
+GRUB_DISABLE_RECOVERY=true
+GRUB
+
+chroot /mnt grub-mkconfig -o /boot/grub/grub.cfg
+
+# Unmount binds
+for d in run dev/pts dev sys proc; do umount -lf /mnt/$d 2>/dev/null || true; done
+
+# ---- 12. Finish ----
+umount -R /mnt 2>/dev/null || true
+echo
+printf '%s%s✓ LineOS Super Lite installed successfully.%s\n\n' "$C_GREEN" "$C_BOLD" "$C_RESET"
+echo "  Next:  remove the install media, then reboot."
+echo "  Login: $USER / (password you chose)"
+echo
+confirm "Reboot now" && reboot
+SETUPEOF
+chmod 0755 "$tmp/usr/local/sbin/lineos-setup"
 
 # ---- assemble ----
 tar -c -C "$tmp" etc home root usr | gzip -9 > "${HOSTNAME}.apkovl.tar.gz"

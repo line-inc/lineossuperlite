@@ -103,6 +103,13 @@ _lineos_lineenv_pkgs="
 	libxscrnsaver
 	alsa-lib
 	mpv
+	grub
+	grub-bios
+	grub-efi
+	efibootmgr
+	parted
+	sgdisk
+	dosfstools
 "
 
 # ---- desktop (XFCE, super minimal — aggressive trim) ----
