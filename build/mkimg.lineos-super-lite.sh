@@ -48,12 +48,13 @@ _lineos_super_lite_core_pkgs="
 	openssh-client
 "
 
-# ---- LineEnvironment: JWM window manager + Line-themed panel + launcher.
-# Idle target: ~50 MB RSS on a 128 MB box (vs. ~190 MB for XFCE).
-# Chosen on purpose: JWM is the lightest tiling/stacking WM that still
-# understands EWMH/ICCCM, so GTK apps dock, drag, resize and remember
-# positions the way users expect. tint2 handles the panel + systray,
-# feh paints the wallpaper, dmenu launches apps.
+# ---- LineEnvironment: JWM + jgmenu + tint2 + volumeicon, Line-themed.
+# Idle target: ~60 MB RSS on a 128 MB box (vs. ~190 MB for XFCE).
+# jgmenu gives us a categorised application menu (Internet, Office, etc.)
+# built from .desktop files at startup — the thing XFCE's Whisker gives
+# you, in a single ~2 MB binary. volumeicon handles the tray volume slider,
+# network-manager-applet the wifi tray, scrot handles PrintScreen, dunst
+# shows notifications: five extras, together under 10 MB resident.
 _lineos_lineenv_pkgs="
 	xorg-server
 	xinit
@@ -64,17 +65,26 @@ _lineos_lineenv_pkgs="
 	mesa-dri-gallium
 	mesa-gl
 	jwm
+	jgmenu
 	tint2
 	feh
 	dmenu
 	xterm
 	pcmanfm
+	gtk-update-icon-cache
+	volumeicon
+	network-manager-applet
+	dunst
+	scrot
 	xdg-utils
 	dbus-x11
 	polkit
 	alsa-utils
 	alsa-ucm-conf
 	ttf-dejavu
+	ttf-liberation
+	adwaita-icon-theme
+	papirus-icon-theme
 	networkmanager
 	networkmanager-openrc
 	wpa_supplicant-openrc

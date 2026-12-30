@@ -178,23 +178,27 @@ if [ -f "$(dirname "$0")/wallpaper.jpg" ]; then
 fi
 
 # ---- LineEnvironment: JWM-based ultra-low-idle desktop ----
-# Idle target: ~50 MB RSS. XFCE still works if the user installs/launches it.
+# Idle target: ~60 MB RSS (jwm + jgmenu + tint2 + dunst + volumeicon + nm-applet) if the user installs/launches it.
 # Picks the first available WM at runtime (JWM → XFCE → fallback xterm) so
 # the same apkovl boots both the LineEnvironment and the XFCE desktop ISO.
 
-# JWM config: Line green accent, single bottom taskbar, tint2 handles tray.
+# JWM config: Line-green accent, rounded title bars, jgmenu for the Start menu.
 mkdir -p "$tmp/etc/skel" "$tmp/usr/share/lineos"
 cat > "$tmp/etc/skel/.jwmrc" <<'EOF'
 <?xml version="1.0"?>
 <JWM>
     <StartupCommand>feh --bg-scale /usr/share/lineos/wallpaper.jpg 2>/dev/null &amp;</StartupCommand>
     <StartupCommand>tint2 2>/dev/null &amp;</StartupCommand>
+    <StartupCommand>volumeicon 2>/dev/null &amp;</StartupCommand>
+    <StartupCommand>nm-applet 2>/dev/null &amp;</StartupCommand>
+    <StartupCommand>dunst 2>/dev/null &amp;</StartupCommand>
+    <!-- Right-click opens a fallback "Run..." menu; jgmenu handles the real Start -->
     <RootMenu onroot="12" labeled="true" label="LineOS">
-        <Program icon="utilities-terminal" label="Terminal">xterm</Program>
-        <Program icon="system-file-manager" label="Files">pcmanfm</Program>
-        <Program icon="web-browser" label="Browser">xdg-open https://lineinc.ro</Program>
+        <Program icon="utilities-terminal" label="Open Terminal">xterm</Program>
+        <Program icon="system-file-manager" label="File Manager">pcmanfm</Program>
+        <Program icon="system-run" label="Run a command...">dmenu_run -b -p "run: "</Program>
         <Separator/>
-        <Program icon="system-run" label="Run...">dmenu_run</Program>
+        <Program icon="preferences-desktop" label="LineEnvironment settings">pcmanfm</Program>
         <Separator/>
         <Restart label="Restart LineEnvironment"/>
         <Exit label="Log out" confirm="true"/>
@@ -204,64 +208,231 @@ cat > "$tmp/etc/skel/.jwmrc" <<'EOF'
     <DoubleClickSpeed>400</DoubleClickSpeed>
     <DoubleClickDelta>2</DoubleClickDelta>
     <FocusModel>click</FocusModel>
-    <SnapMode distance="10">border</SnapMode>
+    <SnapMode distance="12">border</SnapMode>
     <MoveMode>opaque</MoveMode>
     <ResizeMode>opaque</ResizeMode>
     <WindowStyle>
-        <Font>DejaVu Sans-9</Font>
-        <Width>2</Width>
-        <Height>22</Height>
-        <Corner>3</Corner>
-        <Foreground>#eeeeee</Foreground>
-        <Background>#2a2a2a</Background>
-        <Outline>#1a1a1a</Outline>
+        <Font>DejaVu Sans-10</Font>
+        <Width>1</Width>
+        <Height>26</Height>
+        <Corner>6</Corner>
+        <Foreground>#d4d7dc</Foreground>
+        <Background>#232528</Background>
+        <Outline>#141618</Outline>
         <Opacity>1.0</Opacity>
         <Active>
-            <Foreground>#000000</Foreground>
-            <Background>#39c653</Background>
-            <Outline>#1e7a33</Outline>
+            <Foreground>#ffffff</Foreground>
+            <Background>#2e3237</Background>
+            <Outline>#39c653</Outline>
             <Opacity>1.0</Opacity>
         </Active>
     </WindowStyle>
     <MenuStyle>
         <Font>DejaVu Sans-10</Font>
-        <Foreground>#eeeeee</Foreground>
-        <Background>#2a2a2a</Background>
+        <Foreground>#eceef2</Foreground>
+        <Background>#1f2225</Background>
+        <Outline>#141618</Outline>
         <Active><Foreground>#000000</Foreground><Background>#39c653</Background></Active>
     </MenuStyle>
+    <Key key="Super_L">root:1</Key>
+    <Key key="Mod4-e">exec:pcmanfm</Key>
+    <Key key="Mod4-t">exec:xterm</Key>
+    <Key key="Mod4-r">exec:dmenu_run -b -p "run: "</Key>
+    <Key key="Print">exec:scrot -q 90 "$HOME/Pictures/scrot-%Y-%m-%d-%H%M%S.png"</Key>
     <ShutdownCommand>poweroff</ShutdownCommand>
     <RebootCommand>reboot</RebootCommand>
 </JWM>
 EOF
 
-# tint2 panel config: thin bar, taskbar + tray + clock, Line colours
+# tint2 panel: 32 px bottom bar with LineEnvironment "Start" launcher (jgmenu),
+# taskbar, system tray and a green digital clock.
 mkdir -p "$tmp/etc/skel/.config/tint2"
 cat > "$tmp/etc/skel/.config/tint2/tint2rc" <<'EOF'
+# Backgrounds
+# 1: panel plate (dark)
 rounded = 0
-background_color = #1a1a1a 100
-border_color = #39c653 60
 border_width = 0
-panel_monitor = all
-panel_items = TSC
-panel_size = 100% 28
+background_color = #16181a 100
+# 2: active task highlight (Line green)
+rounded = 4
+border_width = 0
+background_color = #39c653 100
+# 3: launcher button
+rounded = 4
+border_width = 0
+background_color = #22262a 100
+
+panel_items = LTSBC
+panel_size = 100% 32
 panel_margin = 0 0
-panel_padding = 4 2 4
+panel_padding = 4 2 6
 panel_position = bottom center horizontal
 panel_background_id = 1
-taskbar_name_padding = 6
-task_maximum_size = 180 28
+panel_monitor = all
+font_shadow = 0
+strut_policy = follow_size
+
+# Launcher: LineEnvironment Start button → jgmenu
+launcher_padding = 2 4 6
+launcher_background_id = 3
+launcher_icon_size = 22
+launcher_icon_theme = Papirus-Dark
+launcher_item_app = /usr/share/applications/lineenv-start.desktop
+
+# Taskbar
+taskbar_padding = 4 0 4
+taskbar_background_id = 0
+taskbar_active_background_id = 0
+taskbar_name = 0
+
+task_padding = 6 2 6
+task_maximum_size = 220 26
+task_centered = 0
+task_icon_asb = 100 0 0
+task_text = 1
+task_icon = 1
 task_font = DejaVu Sans 9
-task_font_color = #cccccc 90
-task_active_font_color = #000000 100
+task_font_color = #d4d7dc 90
+task_active_font_color = #0b0b0d 100
+task_background_id = 0
 task_active_background_id = 2
-rounded = 0
-background_color = #39c653 100
-border_color = #1e7a33 0
-systray_padding = 2 2 4
+task_tooltip = 1
+
+# Systray (volumeicon, nm-applet, dunst, etc.)
+systray = 1
+systray_padding = 4 4 6
 systray_background_id = 0
-clock_font = DejaVu Sans Bold 9
+systray_icon_size = 18
+
+# Battery
+battery = 1
+battery_padding = 6 2
+battery_font = DejaVu Sans Bold 9
+battery_font_color = #b6bac3 100
+battery_low_status = 15
+battery_low_cmd = notify-send "Battery low"
+
+# Clock
+clock_font = DejaVu Sans Bold 10
 clock_font_color = #39c653 100
+clock_padding = 8 0 8
+clock_background_id = 0
 time1_format = %H:%M
+time2_format = %a %d %b
+clock_tooltip = %A %d %B %Y
+
+# Tooltip
+tooltip = 1
+tooltip_background_id = 3
+tooltip_font = DejaVu Sans 9
+tooltip_font_color = #e6e8ec 100
+tooltip_padding = 6 4
+EOF
+
+# jgmenu config (Start menu with categorised apps, Line colours)
+mkdir -p "$tmp/etc/skel/.config/jgmenu"
+cat > "$tmp/etc/skel/.config/jgmenu/jgmenurc" <<'EOF'
+# jgmenu — LineEnvironment start menu
+csv_name_format = %n
+csv_single_window = 1
+menu_margin_x = 8
+menu_margin_y = 4
+menu_width = 260
+menu_padding_top = 10
+menu_padding_right = 8
+menu_padding_bottom = 10
+menu_padding_left = 8
+menu_radius = 8
+menu_border = 1
+menu_halign = left
+menu_valign = bottom
+item_margin_x = 4
+item_margin_y = 2
+item_height = 26
+item_padding_x = 10
+item_radius = 4
+font = DejaVu Sans 10
+icon_size = 20
+icon_theme = Papirus-Dark
+icon_text_spacing = 10
+sep_height = 6
+color_menu_bg = #1f2225 98
+color_menu_border = #141618 100
+color_norm_bg = #1f2225 0
+color_norm_fg = #e6e8ec 100
+color_sel_bg = #39c653 100
+color_sel_fg = #0b0b0d 100
+color_sep_fg = #30343a 100
+color_title_bg = #22262a 100
+color_title_fg = #39c653 100
+color_title_border = #30343a 100
+EOF
+
+# jgmenu "append file" → categorised entries pinned above the category list
+cat > "$tmp/etc/skel/.config/jgmenu/append.csv" <<'EOF'
+Pinned,^tag(pinned)
+LineBrowser,xdg-open https://browser.lineinc.ro,web-browser
+File Manager,pcmanfm,system-file-manager
+Terminal,xterm,utilities-terminal
+Text Editor,mousepad || gedit || nano,accessories-text-editor
+EOF
+
+# Start button desktop file that tint2's launcher clicks
+mkdir -p "$tmp/usr/share/applications"
+cat > "$tmp/usr/share/applications/lineenv-start.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=LineOS
+GenericName=LineEnvironment Start Menu
+Comment=Open the application menu
+Icon=start-here
+Exec=sh -c 'jgmenu_run || jgmenu --csv-file <(jgmenu_run xdg --prefix= 2>/dev/null) || dmenu_run'
+Terminal=false
+NoDisplay=true
+EOF
+
+# dunst config (notifications): Line green accent, dark pill style
+mkdir -p "$tmp/etc/skel/.config/dunst"
+cat > "$tmp/etc/skel/.config/dunst/dunstrc" <<'EOF'
+[global]
+    font = DejaVu Sans 10
+    frame_width = 1
+    frame_color = "#39c653"
+    separator_color = frame
+    corner_radius = 8
+    width = 320
+    height = 100
+    origin = top-right
+    offset = 14x40
+    padding = 12
+    horizontal_padding = 14
+    notification_limit = 5
+    idle_threshold = 120
+    format = "<b>%s</b>\n%b"
+    alignment = left
+    vertical_alignment = center
+    show_age_threshold = 60
+    word_wrap = yes
+    ellipsize = end
+    icon_position = left
+    max_icon_size = 32
+    icon_theme = Papirus-Dark
+
+[urgency_low]
+    background = "#1f2225"
+    foreground = "#b6bac3"
+    timeout = 5
+
+[urgency_normal]
+    background = "#1f2225"
+    foreground = "#e6e8ec"
+    timeout = 8
+
+[urgency_critical]
+    background = "#2a1012"
+    foreground = "#ffe0e0"
+    frame_color = "#ff4d4d"
+    timeout = 0
 EOF
 
 # Launcher: splash video → LineEnvironment (or XFCE fallback)
