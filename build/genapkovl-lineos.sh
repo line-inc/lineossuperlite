@@ -47,6 +47,20 @@ http://dl-cdn.alpinelinux.org/alpine/latest-stable/main
 http://dl-cdn.alpinelinux.org/alpine/latest-stable/community
 EOF
 
+# ---- APK signing public key ----
+# The local on-ISO repo (/media/cdrom/apks/...) is signed with the
+# PACKAGER_PRIVKEY generated at CI time. Without the matching public key in
+# /etc/apk/keys, the live init rejects every local package with "UNTRUSTED
+# signature" and falls through to an emergency shell. Copy whatever the CI
+# step placed in /etc/apk/keys and the abuild home so the live rootfs trusts
+# the same key the ISO was signed with.
+mkdir -p "$tmp/etc/apk/keys"
+for key in /etc/apk/keys/*.rsa.pub "$HOME"/.abuild/*.rsa.pub; do
+	[ -r "$key" ] && cp -f "$key" "$tmp/etc/apk/keys/"
+done
+# Deduplicate: /etc/apk/keys and $HOME/.abuild often hold the same files
+chmod 644 "$tmp"/etc/apk/keys/*.rsa.pub 2>/dev/null || true
+
 # ---- openrc services ----
 for s in devfs dmesg mdev hwdrivers udev udev-trigger udev-postmount; do
 	ln -sf /etc/init.d/$s "$tmp/etc/runlevels/sysinit/$s"
