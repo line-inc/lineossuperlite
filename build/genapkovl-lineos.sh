@@ -86,7 +86,6 @@ pavucontrol
 dunst
 scrot
 mpv
-lxpolkit
 xdg-utils
 networkmanager
 networkmanager-openrc
@@ -646,7 +645,7 @@ echo "=== lineos-install-desktop at $(date) ===" > "$LOG"
 	xorg-server xinit xauth \
 	xf86-input-libinput xf86-video-vesa xf86-video-fbdev \
 	mesa-dri-gallium mesa-gl \
-	dbus-x11 polkit lxpolkit \
+	dbus-x11 polkit \
 	alsa-utils alsa-ucm-conf pamixer pavucontrol \
 	ttf-dejavu ttf-liberation \
 	adwaita-icon-theme papirus-icon-theme \

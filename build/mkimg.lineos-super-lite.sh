@@ -103,7 +103,6 @@ _lineos_lineenv_pkgs="
 	libxscrnsaver
 	alsa-lib
 	mpv
-	lxpolkit
 "
 
 # ---- desktop (XFCE, super minimal — aggressive trim) ----
