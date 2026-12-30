@@ -102,6 +102,8 @@ _lineos_lineenv_pkgs="
 	gtk+3.0
 	libxscrnsaver
 	alsa-lib
+	mpv
+	lxpolkit
 "
 
 # ---- desktop (XFCE, super minimal — aggressive trim) ----
