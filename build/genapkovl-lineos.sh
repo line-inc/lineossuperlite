@@ -32,6 +32,16 @@ nameserver 1.1.1.1
 nameserver 9.9.9.9
 EOF
 
+# ---- idle shrink: tune kernel for low-RAM boxes ----
+mkdir -p "$tmp/etc/sysctl.d"
+cat > "$tmp/etc/sysctl.d/99-lineos-lite.conf" <<'EOF'
+# LineOS Super Lite: favour RAM over swap on tiny boxes, keep inode cache warm
+vm.swappiness = 10
+vm.vfs_cache_pressure = 50
+vm.dirty_ratio = 10
+vm.dirty_background_ratio = 5
+EOF
+
 # ---- networking ----
 cat > "$tmp/etc/network/interfaces" <<'EOF'
 auto lo
@@ -321,6 +331,7 @@ cat > "$tmp/etc/skel/.jwmrc" <<'EOF'
         <Program icon="system-run" label="Run a command...">dmenu_run -b -p "run: "</Program>
         <Separator/>
         <Program icon="system-software-install" label="Install LineOS Super Lite...">xterm -T "LineOS Setup" -e doas lineos-setup</Program>
+        <Program icon="notification-disabled" label="Do Not Disturb (toggle)">/usr/local/bin/lineos-dnd-toggle</Program>
         <Program icon="preferences-desktop" label="LineEnvironment settings">pcmanfm</Program>
         <Separator/>
         <Restart label="Restart LineEnvironment"/>
@@ -361,6 +372,7 @@ cat > "$tmp/etc/skel/.jwmrc" <<'EOF'
     <Key key="Mod4-e">exec:pcmanfm</Key>
     <Key key="Mod4-t">exec:xterm</Key>
     <Key key="Mod4-r">exec:dmenu_run -b -p "run: "</Key>
+    <Key key="Mod4-n">exec:/usr/local/bin/lineos-dnd-toggle</Key>
     <Key key="Print">exec:scrot -q 90 "$HOME/Pictures/scrot-%Y-%m-%d-%H%M%S.png"</Key>
     <!-- Volume keys use pamixer (no tray daemon needed) -->
     <Key key="XF86AudioRaiseVolume">exec:pamixer -i 5</Key>
@@ -389,7 +401,7 @@ rounded = 4
 border_width = 0
 background_color = #22262a 100
 
-panel_items = LTSBC
+panel_items = LTSEBC
 panel_size = 100% 32
 panel_margin = 0 0
 panel_padding = 4 2 6
@@ -424,6 +436,21 @@ task_active_font_color = #0b0b0d 100
 task_background_id = 0
 task_active_background_id = 2
 task_tooltip = 1
+
+# Do Not Disturb executor: click to toggle dunst pause state
+execp = new
+execp_command = /usr/local/bin/lineos-dnd-toggle --status
+execp_interval = 2
+execp_continuous = 1
+execp_markup = 1
+execp_lclick_command = /usr/local/bin/lineos-dnd-toggle
+execp_rclick_command = /usr/local/bin/lineos-dnd-toggle --clear
+execp_tooltip = Do Not Disturb (left-click toggle, right-click clear history)
+execp_font = DejaVu Sans Bold 10
+execp_font_color = #d4d7dc 100
+execp_padding = 6 0 6
+execp_background_id = 0
+execp_centered = 1
 
 # Systray (volumeicon, nm-applet, dunst, etc.)
 systray = 1
@@ -533,8 +560,11 @@ cat > "$tmp/etc/skel/.config/dunst/dunstrc" <<'EOF'
     offset = 14x40
     padding = 12
     horizontal_padding = 14
-    notification_limit = 5
+    notification_limit = 3
     idle_threshold = 120
+    mouse_left_click = close_current
+    mouse_middle_click = do_action
+    mouse_right_click = close_all
     format = "<b>%s</b>\n%b"
     alignment = left
     vertical_alignment = center
@@ -561,6 +591,47 @@ cat > "$tmp/etc/skel/.config/dunst/dunstrc" <<'EOF'
     frame_color = "#ff4d4d"
     timeout = 0
 EOF
+
+# ---- Do Not Disturb toggle (tint2 executor target) ----
+# Left-click: toggle dunst pause state. Right-click: clear notification history.
+# --status: print the current state as a small Pango-markup glyph for the panel.
+cat > "$tmp/usr/local/bin/lineos-dnd-toggle" <<'EOF'
+#!/bin/sh
+# LineOS DND — toggle dunst pause from the panel. Output is Pango markup so
+# tint2 renders it with execp_markup=1. Icon changes with state.
+set -eu
+GREEN='#39c653'
+MUTED='#b6bac3'
+case "${1:-toggle}" in
+	--status)
+		if command -v dunstctl >/dev/null 2>&1; then
+			paused=$(dunstctl is-paused 2>/dev/null || echo false)
+		else
+			paused=false
+		fi
+		if [ "$paused" = true ]; then
+			printf '<span foreground="%s"><b>⊘</b></span>' "$MUTED"
+		else
+			printf '<span foreground="%s"><b>🔔</b></span>' "$GREEN"
+		fi
+		;;
+	--clear)
+		command -v dunstctl >/dev/null 2>&1 && dunstctl history-clear || true
+		;;
+	toggle|*)
+		if command -v dunstctl >/dev/null 2>&1; then
+			paused=$(dunstctl is-paused 2>/dev/null || echo false)
+			if [ "$paused" = true ]; then
+				dunstctl set-paused false
+				notify-send -t 1500 "Notifications on" "Do Not Disturb disabled" 2>/dev/null || true
+			else
+				dunstctl set-paused true
+			fi
+		fi
+		;;
+esac
+EOF
+chmod 0755 "$tmp/usr/local/bin/lineos-dnd-toggle"
 
 # Launcher: splash video → LineEnvironment (or XFCE fallback)
 cat > "$tmp/usr/local/bin/lineos-splash-session" <<'EOF'
