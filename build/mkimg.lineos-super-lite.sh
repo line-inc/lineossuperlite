@@ -91,6 +91,17 @@ _lineos_lineenv_pkgs="
 	wpa_supplicant-openrc
 	doas
 	sudo
+	bash
+	curl
+	nano
+	busybox-extras
+	nss
+	nspr
+	gcompat
+	libstdc++
+	gtk+3.0
+	libxss
+	alsa-lib
 "
 
 # ---- desktop (XFCE, super minimal — aggressive trim) ----

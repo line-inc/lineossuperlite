@@ -616,9 +616,26 @@ fi
 for vt in /dev/tty1 /dev/tty2 /dev/tty3; do
 	[ -w "$vt" ] && printf '\n\n  Installing LineEnvironment packages, please wait ~60s...\n\n' > "$vt"
 done 2>/dev/null
-# Install from the on-ISO apk repo (no network needed).
-/sbin/apk --no-progress --quiet add $(cat /etc/apk/world) >/var/log/lineos-install.log 2>&1
+# Install from the on-ISO repo ONLY (--no-network, so dl-cdn fetches don't
+# stall when boot media has no outbound network). Explicit package list
+# avoids world-sync errors over entries like bash/curl/nano that Alpine's
+# live init adds — those are in the on-ISO repo too (see mkimg.*.sh).
+LOG=/var/log/lineos-install.log
+echo "=== lineos-install-desktop at $(date) ===" > "$LOG"
+/sbin/apk --no-network --no-progress --quiet update >>"$LOG" 2>&1
+/sbin/apk --no-network --no-progress add \
+	jwm jgmenu tint2 feh dmenu xterm pcmanfm \
+	xorg-server xinit xauth \
+	xf86-input-libinput xf86-video-vesa xf86-video-fbdev \
+	mesa-dri-gallium mesa-gl \
+	dbus-x11 polkit \
+	alsa-utils alsa-ucm-conf pamixer pavucontrol \
+	ttf-dejavu ttf-liberation \
+	adwaita-icon-theme papirus-icon-theme \
+	network-manager-applet dunst scrot xdg-utils \
+	bash nano >>"$LOG" 2>&1
 rc=$?
+echo "=== done rc=$rc ===" >> "$LOG"
 touch "$STATE"
 exit $rc
 EOF
