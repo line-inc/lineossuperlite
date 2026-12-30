@@ -226,6 +226,14 @@ _lineos_super_lite_family_pkgs="$_lineos_super_lite_desktop_pkgs
 	xonotic
 	dnsmasq
 	bash
+	extremetuxracer
+	xmoto
+	frozen-bubble
+	pingus
+	lbreakout2
+	ltris
+	hedgewars
+	supertux
 "
 
 profile_lineos_super_lite_core() {
