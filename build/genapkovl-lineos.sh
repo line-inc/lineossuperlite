@@ -154,16 +154,26 @@ alias ll='ls -lh'
 alias la='ls -lha'
 EOF
 
-# agetty autologin on tty1 → LineEnvironment starts straight after boot
+# inittab: busybox-getty autologin on tty1. Alpine's base image doesn't ship
+# util-linux agetty, but busybox's `getty` understands -l/--login, which we
+# point at a tiny autologin helper that just execs /bin/login -f lineos.
+mkdir -p "$tmp/usr/local/sbin"
+cat > "$tmp/usr/local/sbin/lineos-autologin" <<'EOF'
+#!/bin/sh
+exec /bin/login -f lineos
+EOF
+chmod +x "$tmp/usr/local/sbin/lineos-autologin"
 cat > "$tmp/etc/inittab" <<'EOF'
 ::sysinit:/sbin/openrc sysinit
 ::sysinit:/sbin/openrc boot
 ::wait:/sbin/openrc default
-tty1::respawn:/sbin/agetty --autologin lineos --noclear 38400 tty1 linux
-tty2::respawn:/sbin/agetty 38400 tty2 linux
-tty3::respawn:/sbin/agetty 38400 tty3 linux
-tty4::respawn:/sbin/agetty 38400 tty4 linux
-::shutdown:/sbin/openrc shutdown
+tty1::respawn:/sbin/getty -n -l /usr/local/sbin/lineos-autologin 38400 tty1
+tty2::respawn:/sbin/getty 38400 tty2
+tty3::respawn:/sbin/getty 38400 tty3
+tty4::respawn:/sbin/getty 38400 tty4
+::ctrlaltdel:/sbin/reboot
+::shutdown:/bin/umount -a -r
+::shutdown:/sbin/swapoff -a
 EOF
 
 # ---- MOTD ----
