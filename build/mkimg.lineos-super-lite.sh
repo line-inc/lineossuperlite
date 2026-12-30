@@ -89,6 +89,8 @@ _lineos_lineenv_pkgs="
 	networkmanager
 	networkmanager-openrc
 	wpa_supplicant-openrc
+	doas
+	sudo
 "
 
 # ---- desktop (XFCE, super minimal — aggressive trim) ----

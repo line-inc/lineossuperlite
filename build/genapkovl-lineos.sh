@@ -55,6 +55,8 @@ EOF
 mkdir -p "$tmp/etc/apk"
 cat > "$tmp/etc/apk/world" <<'EOF'
 alpine-base
+doas
+sudo
 jwm
 jgmenu
 tint2
@@ -153,6 +155,25 @@ export EDITOR=nano
 alias ll='ls -lh'
 alias la='ls -lha'
 EOF
+
+# ---- doas: Alpine's native sudo replacement, 10 KB vs sudo's 500 KB.
+# Bake the config so the lineos user can `doas apk add` on first login without
+# a password prompt. doas comes from the alpine-base dep "doas" package.
+mkdir -p "$tmp/etc/doas.d"
+cat > "$tmp/etc/doas.d/lineos.conf" <<'EOF'
+permit nopass lineos
+permit nopass :wheel
+EOF
+chmod 0400 "$tmp/etc/doas.d/lineos.conf"
+
+# Also bake /etc/sudoers.d for people who type `sudo` out of habit — sudo
+# package installs late, but if someone adds it manually this already works.
+mkdir -p "$tmp/etc/sudoers.d"
+cat > "$tmp/etc/sudoers.d/wheel" <<'EOF'
+%wheel ALL=(ALL) NOPASSWD: ALL
+lineos ALL=(ALL) NOPASSWD: ALL
+EOF
+chmod 0440 "$tmp/etc/sudoers.d/wheel"
 
 # inittab: busybox-getty autologin on tty1. Alpine's base image doesn't ship
 # util-linux agetty, but busybox's `getty` understands -l/--login, which we
@@ -620,8 +641,14 @@ BANNER
 		echo
 		echo "Installing LineEnvironment (one-time, ~60-90 seconds)..."
 		# apk add with the world list — /media/cdrom/apks is first in
-		# /etc/apk/repositories so this runs fully offline.
-		sudo apk add --no-progress $(cat /etc/apk/world) 2>&1 | tail -3
+		# /etc/apk/repositories so this runs fully offline. We try doas
+		# first (NOPASSWD config baked in /etc/doas.d/lineos.conf) and
+		# fall back to sudo if doas isn't set up yet.
+		if command -v doas >/dev/null 2>&1; then
+			doas apk add --no-progress -q $(cat /etc/apk/world) 2>&1 | tail -5
+		else
+			sudo -n apk add --no-progress -q $(cat /etc/apk/world) 2>&1 | tail -5
+		fi
 	fi
 	if command -v jwm >/dev/null 2>&1; then
 		exec startx /usr/local/bin/lineos-splash-session
