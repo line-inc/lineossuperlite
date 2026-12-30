@@ -43,8 +43,54 @@ EOF
 
 # ---- apk repos ----
 cat > "$tmp/etc/apk/repositories" <<'EOF'
+/media/cdrom/apks
 http://dl-cdn.alpinelinux.org/alpine/latest-stable/main
 http://dl-cdn.alpinelinux.org/alpine/latest-stable/community
+EOF
+
+# ---- /etc/apk/world: packages that the live init auto-installs on first boot
+# Alpine's init reads /etc/apk/world and calls `apk add` on anything missing.
+# Without this, apks shipped in the ISO's local repo stay on the CD unused.
+# Keep the LineEnvironment set aligned with _lineos_lineenv_pkgs in mkimg.*.sh.
+mkdir -p "$tmp/etc/apk"
+cat > "$tmp/etc/apk/world" <<'EOF'
+alpine-base
+jwm
+jgmenu
+tint2
+feh
+dmenu
+xterm
+pcmanfm
+xorg-server
+xinit
+xauth
+xf86-input-libinput
+xf86-video-vesa
+xf86-video-fbdev
+mesa-dri-gallium
+mesa-gl
+dbus-x11
+polkit
+alsa-utils
+alsa-ucm-conf
+ttf-dejavu
+ttf-liberation
+adwaita-icon-theme
+papirus-icon-theme
+volumeicon
+network-manager-applet
+dunst
+scrot
+xdg-utils
+networkmanager
+networkmanager-openrc
+wpa_supplicant-openrc
+sudo
+bash
+nano
+wget
+curl
 EOF
 
 # ---- APK signing public key ----
@@ -75,13 +121,48 @@ done
 ln -sf /etc/init.d/lightdm "$tmp/etc/runlevels/default/lightdm" 2>/dev/null || true
 
 # ---- default user: lineos / lineos (passwordless sudo via wheel) ----
-# Alpine's apkovl supports this via a mkpasswd-style /etc/shadow entry; we
-# rely on alpine-conf's setup-user instead, invoked by the first-boot script.
-# For headless convenience we pre-create a 'lineos' home.
+# Bake the account into /etc/passwd + /etc/shadow so agetty on tty1 can auto-log
+# in and startx can fire *immediately*, instead of waiting for the local.d
+# first-boot script. The shadow hash below is openssl-generated SHA-512 for the
+# literal password "lineos"; refreshed by rerunning: python3 -c 'import crypt;
+# print(crypt.crypt("lineos", crypt.mksalt(crypt.METHOD_SHA512)))'
+mkdir -p "$tmp/etc" "$tmp/home/lineos"
+cat > "$tmp/etc/passwd" <<'EOF'
+root:x:0:0:root:/root:/bin/sh
+lineos:x:1000:1000:LineOS:/home/lineos:/bin/sh
+EOF
+cat > "$tmp/etc/shadow" <<'EOF'
+root::19723::::::
+lineos:$6$lineos$TS58DJ/k1EzjHqXtIssf0.bhKOr7A9B7W2APnQxv9E2aQV7tYDUrGG1XnjBa.VgM8ooG/HeHn2fryFbAwiyVB/:19723:0:99999:7:::
+EOF
+chmod 0600 "$tmp/etc/shadow"
+cat > "$tmp/etc/group" <<'EOF'
+root:x:0:
+wheel:x:10:lineos
+users:x:100:
+lineos:x:1000:
+audio:x:18:lineos
+video:x:28:lineos
+input:x:29:lineos
+netdev:x:34:lineos
+plugdev:x:35:lineos
+EOF
 cat > "$tmp/home/lineos/.profile" <<'EOF'
 export EDITOR=nano
 alias ll='ls -lh'
 alias la='ls -lha'
+EOF
+
+# agetty autologin on tty1 → LineEnvironment starts straight after boot
+cat > "$tmp/etc/inittab" <<'EOF'
+::sysinit:/sbin/openrc sysinit
+::sysinit:/sbin/openrc boot
+::wait:/sbin/openrc default
+tty1::respawn:/sbin/agetty --autologin lineos --noclear 38400 tty1 linux
+tty2::respawn:/sbin/agetty 38400 tty2 linux
+tty3::respawn:/sbin/agetty 38400 tty3 linux
+tty4::respawn:/sbin/agetty 38400 tty4 linux
+::shutdown:/sbin/openrc shutdown
 EOF
 
 # ---- MOTD ----
