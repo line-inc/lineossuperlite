@@ -69,7 +69,6 @@ _lineos_lineenv_pkgs="
 	dmenu
 	xterm
 	pcmanfm
-	lxappearance
 	xdg-utils
 	dbus-x11
 	polkit
