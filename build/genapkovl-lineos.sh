@@ -564,7 +564,29 @@ if [ -f /usr/share/lineos/splash.mp4 ] && command -v mpv >/dev/null; then
 	    --no-osc --cursor-autohide=always --no-border \
 	    --loop-file=no /usr/share/lineos/splash.mp4 >/dev/null 2>&1 || true
 fi
+# LineEnvironment autostart: tint2 panel, dunst notifications, feh wallpaper.
+# Each spawned in bg; jwm is foreground (session ends when jwm quits).
 if command -v jwm >/dev/null; then
+	# Ensure user has a .jwmrc (first boot, /etc/skel content only copies on
+	# useradd; our user was baked so /etc/skel didn't trigger).
+	[ -f /etc/skel/.jwmrc ] && [ ! -f "$HOME/.jwmrc" ] && \
+		cp /etc/skel/.jwmrc "$HOME/.jwmrc"
+	[ -d /etc/skel/.config ] && [ ! -d "$HOME/.config" ] && \
+		cp -r /etc/skel/.config "$HOME/.config"
+
+	# Wallpaper (solid Line-green background with soft gradient)
+	if command -v feh >/dev/null; then
+		feh --bg-fill /usr/share/lineos/wallpaper.jpg 2>/dev/null &
+	fi
+	# Notifications
+	command -v dunst >/dev/null && dunst >/dev/null 2>&1 &
+	# Panel — give JWM a moment to map root window first
+	( sleep 1; command -v tint2 >/dev/null && tint2 ) >/dev/null 2>&1 &
+	# Polkit auth agent (needed by nm-applet)
+	command -v lxpolkit >/dev/null && lxpolkit >/dev/null 2>&1 &
+	# Network tray
+	command -v nm-applet >/dev/null && nm-applet >/dev/null 2>&1 &
+
 	exec jwm
 elif command -v startxfce4 >/dev/null; then
 	exec startxfce4
