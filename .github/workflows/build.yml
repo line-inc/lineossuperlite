@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [all]
+        variant: [all, lineenv]
         arch: [x86_64]
     container:
       image: alpine:3.22

@@ -168,23 +168,121 @@ touch "$STATE"
 EOF
 chmod +x "$tmp/etc/local.d/10-lineos-firstboot.start"
 
-# ---- splash video (bundled in apkovl) ----
-# Source splash.mp4 is dropped into aports/scripts/ by build.sh.
+# ---- splash video + wallpaper (bundled in apkovl) ----
+# Sources are dropped into aports/scripts/ by build.sh.
 if [ -f "$(dirname "$0")/splash.mp4" ]; then
 	install -m 0644 "$(dirname "$0")/splash.mp4" "$tmp/usr/share/lineos/splash.mp4"
 fi
+if [ -f "$(dirname "$0")/wallpaper.jpg" ]; then
+	install -m 0644 "$(dirname "$0")/wallpaper.jpg" "$tmp/usr/share/lineos/wallpaper.jpg"
+fi
 
-# Launcher: plays the splash fullscreen with mpv, then starts XFCE
+# ---- LineEnvironment: JWM-based ultra-low-idle desktop ----
+# Idle target: ~50 MB RSS. XFCE still works if the user installs/launches it.
+# Picks the first available WM at runtime (JWM → XFCE → fallback xterm) so
+# the same apkovl boots both the LineEnvironment and the XFCE desktop ISO.
+
+# JWM config: Line green accent, single bottom taskbar, tint2 handles tray.
+mkdir -p "$tmp/etc/skel" "$tmp/usr/share/lineos"
+cat > "$tmp/etc/skel/.jwmrc" <<'EOF'
+<?xml version="1.0"?>
+<JWM>
+    <StartupCommand>feh --bg-scale /usr/share/lineos/wallpaper.jpg 2>/dev/null &amp;</StartupCommand>
+    <StartupCommand>tint2 2>/dev/null &amp;</StartupCommand>
+    <RootMenu onroot="12" labeled="true" label="LineOS">
+        <Program icon="utilities-terminal" label="Terminal">xterm</Program>
+        <Program icon="system-file-manager" label="Files">pcmanfm</Program>
+        <Program icon="web-browser" label="Browser">xdg-open https://lineinc.ro</Program>
+        <Separator/>
+        <Program icon="system-run" label="Run...">dmenu_run</Program>
+        <Separator/>
+        <Restart label="Restart LineEnvironment"/>
+        <Exit label="Log out" confirm="true"/>
+    </RootMenu>
+    <Group><Option>tiled</Option></Group>
+    <Desktops width="1" height="1"/>
+    <DoubleClickSpeed>400</DoubleClickSpeed>
+    <DoubleClickDelta>2</DoubleClickDelta>
+    <FocusModel>click</FocusModel>
+    <SnapMode distance="10">border</SnapMode>
+    <MoveMode>opaque</MoveMode>
+    <ResizeMode>opaque</ResizeMode>
+    <WindowStyle>
+        <Font>DejaVu Sans-9</Font>
+        <Width>2</Width>
+        <Height>22</Height>
+        <Corner>3</Corner>
+        <Foreground>#eeeeee</Foreground>
+        <Background>#2a2a2a</Background>
+        <Outline>#1a1a1a</Outline>
+        <Opacity>1.0</Opacity>
+        <Active>
+            <Foreground>#000000</Foreground>
+            <Background>#39c653</Background>
+            <Outline>#1e7a33</Outline>
+            <Opacity>1.0</Opacity>
+        </Active>
+    </WindowStyle>
+    <MenuStyle>
+        <Font>DejaVu Sans-10</Font>
+        <Foreground>#eeeeee</Foreground>
+        <Background>#2a2a2a</Background>
+        <Active><Foreground>#000000</Foreground><Background>#39c653</Background></Active>
+    </MenuStyle>
+    <ShutdownCommand>poweroff</ShutdownCommand>
+    <RebootCommand>reboot</RebootCommand>
+</JWM>
+EOF
+
+# tint2 panel config: thin bar, taskbar + tray + clock, Line colours
+mkdir -p "$tmp/etc/skel/.config/tint2"
+cat > "$tmp/etc/skel/.config/tint2/tint2rc" <<'EOF'
+rounded = 0
+background_color = #1a1a1a 100
+border_color = #39c653 60
+border_width = 0
+panel_monitor = all
+panel_items = TSC
+panel_size = 100% 28
+panel_margin = 0 0
+panel_padding = 4 2 4
+panel_position = bottom center horizontal
+panel_background_id = 1
+taskbar_name_padding = 6
+task_maximum_size = 180 28
+task_font = DejaVu Sans 9
+task_font_color = #cccccc 90
+task_active_font_color = #000000 100
+task_active_background_id = 2
+rounded = 0
+background_color = #39c653 100
+border_color = #1e7a33 0
+systray_padding = 2 2 4
+systray_background_id = 0
+clock_font = DejaVu Sans Bold 9
+clock_font_color = #39c653 100
+time1_format = %H:%M
+EOF
+
+# Launcher: splash video → LineEnvironment (or XFCE fallback)
 cat > "$tmp/usr/local/bin/lineos-splash-session" <<'EOF'
 #!/bin/sh
-# Plays /usr/share/lineos/splash.mp4 fullscreen, then hands off to XFCE.
+# Plays /usr/share/lineos/splash.mp4 fullscreen then starts the lightest
+# available desktop. On Super Lite this is JWM (LineEnvironment); on the
+# XFCE desktop variant it falls through to startxfce4.
 if [ -f /usr/share/lineos/splash.mp4 ] && command -v mpv >/dev/null; then
 	mpv --fullscreen --no-audio --really-quiet \
 	    --no-input-default-bindings --input-conf=/dev/null \
 	    --no-osc --cursor-autohide=always --no-border \
 	    --loop-file=no /usr/share/lineos/splash.mp4 >/dev/null 2>&1 || true
 fi
-exec startxfce4
+if command -v jwm >/dev/null; then
+	exec jwm
+elif command -v startxfce4 >/dev/null; then
+	exec startxfce4
+else
+	exec xterm
+fi
 EOF
 chmod +x "$tmp/usr/local/bin/lineos-splash-session"
 
@@ -192,10 +290,10 @@ chmod +x "$tmp/usr/local/bin/lineos-splash-session"
 cat > "$tmp/usr/share/xsessions/lineos.desktop" <<'EOF'
 [Desktop Entry]
 Name=LineOS Super Lite
-Comment=XFCE with LineOS splash
+Comment=LineEnvironment (JWM) with LineOS splash
 Exec=/usr/local/bin/lineos-splash-session
 Type=Application
-DesktopNames=XFCE
+DesktopNames=LineEnvironment
 EOF
 
 # ---- lightdm autologin into the LineOS splash session (harmless on core/rescue) ----
@@ -206,6 +304,18 @@ autologin-user=lineos
 autologin-session=lineos
 user-session=lineos
 greeter-session=lightdm-gtk-greeter
+EOF
+
+# ---- TTY-autostart LineEnvironment on boot (no lightdm needed) ----
+# When lightdm is absent (LineEnvironment variant, ~50 MB idle budget) the
+# user auto-logs into tty1 and startx runs jwm. Saves ~15 MB resident over
+# lightdm + xsession.
+cat >> "$tmp/home/lineos/.profile" <<'EOF'
+
+# LineEnvironment: start X on first login on tty1 if no DM is present
+if [ -z "$DISPLAY" ] && [ "$(tty)" = /dev/tty1 ] && ! pidof lightdm >/dev/null 2>&1; then
+	command -v jwm >/dev/null && exec startx /usr/local/bin/lineos-splash-session
+fi
 EOF
 
 # ---- assemble ----

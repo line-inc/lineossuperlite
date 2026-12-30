@@ -13,8 +13,8 @@ variant="${1:-all}"
 arch="${2:-x86_64}"
 
 case "$variant" in
-	core|desktop|server|family|rescue|all) ;;
-	*) echo "unknown variant: $variant (expected core|desktop|server|family|rescue|all)" >&2; exit 2;;
+	core|desktop|lineenv|server|family|rescue|all) ;;
+	*) echo "unknown variant: $variant (expected core|desktop|lineenv|server|family|rescue|all)" >&2; exit 2;;
 esac
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -30,6 +30,7 @@ echo ">>> Wiring LineOS Super Lite profile into aports/scripts/"
 install -m 0755 "$root/build/mkimg.lineos-super-lite.sh" "$aports/scripts/"
 install -m 0755 "$root/build/genapkovl-lineos.sh" "$aports/scripts/"
 install -m 0644 "$root/build/assets/splash.mp4" "$aports/scripts/splash.mp4"
+install -m 0644 "$root/build/assets/wallpaper.jpg" "$aports/scripts/wallpaper.jpg"
 
 mkdir -p "$out"
 
