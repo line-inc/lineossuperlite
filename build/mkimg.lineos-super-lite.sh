@@ -100,7 +100,7 @@ _lineos_lineenv_pkgs="
 	gcompat
 	libstdc++
 	gtk+3.0
-	libxss
+	libxscrnsaver
 	alsa-lib
 "
 
