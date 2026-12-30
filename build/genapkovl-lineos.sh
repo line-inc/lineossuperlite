@@ -602,18 +602,33 @@ chmod +x "$tmp/etc/local.d/20-lineos-install-desktop.start"
 # user auto-logs into tty1 and startx runs jwm.
 cat >> "$tmp/home/lineos/.profile" <<'EOF'
 
-# LineEnvironment: wait up to 30s for 20-lineos-install-desktop to finish,
-# then startx on tty1 if no DM is present.
+# LineEnvironment: on first login on tty1 (no DM), install the desktop
+# packages from the on-ISO repo (offline, no network needed), then startx.
+# Alpine's live init doesn't auto-install /etc/apk/world, so we do it here.
 if [ -z "$DISPLAY" ] && [ "$(tty)" = /dev/tty1 ] && ! pidof lightdm >/dev/null 2>&1; then
-	for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
-		command -v jwm >/dev/null 2>&1 && break
-		[ "$i" = 1 ] && echo "Installing LineEnvironment packages, please wait..."
-		sleep 2
-	done
+	if ! command -v jwm >/dev/null 2>&1; then
+		clear
+		cat <<'BANNER'
+     _      _             ___  ____
+    | |    (_)           / _ \/ ___|
+    | |     _ _ __   ___| | | \___ \
+    | |    | | '_ \ / _ \ | | |___) |
+    | |____| | | | |  __/ |_| |____/
+    \______/|_|_| |_|\___|\___/
+         LineOS Super Lite -- LineEnvironment
+BANNER
+		echo
+		echo "Installing LineEnvironment (one-time, ~60-90 seconds)..."
+		# apk add with the world list — /media/cdrom/apks is first in
+		# /etc/apk/repositories so this runs fully offline.
+		sudo apk add --no-progress $(cat /etc/apk/world) 2>&1 | tail -3
+	fi
 	if command -v jwm >/dev/null 2>&1; then
 		exec startx /usr/local/bin/lineos-splash-session
 	else
-		echo "LineEnvironment not available yet. Try: sudo rc-service local restart"
+		echo
+		echo "!! LineEnvironment install failed. Try: sudo apk add jwm tint2 xorg-server xinit"
+		echo "   You can still use the terminal."
 	fi
 fi
 EOF
