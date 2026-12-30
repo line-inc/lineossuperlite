@@ -606,6 +606,14 @@ cat > "$tmp/usr/local/sbin/lineos-install-desktop" <<'EOF'
 # Runs as init step, as root. Idempotent.
 set +e
 STATE=/var/lib/lineos/desktop-installed
+
+# Fix home dir ownership on every boot (apkovl extracts as root)
+if id lineos >/dev/null 2>&1; then
+	mkdir -p /home/lineos/.local/share/xorg /home/lineos/.cache /home/lineos/.config
+	chown -R lineos:lineos /home/lineos 2>/dev/null || true
+	chmod 700 /home/lineos
+fi
+
 [ -f "$STATE" ] && exit 0
 mkdir -p /var/lib/lineos
 # Already present? skip
