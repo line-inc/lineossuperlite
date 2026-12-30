@@ -572,15 +572,49 @@ user-session=lineos
 greeter-session=lightdm-gtk-greeter
 EOF
 
+# ---- First-run installer: pull LineEnvironment packages into the live rootfs
+# Alpine's live init does NOT run `apk add` against /etc/apk/world; packages
+# shipped in the ISO's local repo stay on disk unless something installs them.
+# This local.d script runs once at boot (before tty1 becomes usable) and
+# installs the full LineEnvironment set from the on-ISO repo (offline).
+cat > "$tmp/etc/local.d/20-lineos-install-desktop.start" <<'EOF'
+#!/bin/sh
+# Only run once; marker survives a reboot of the live ISO when the user
+# persists state, and is a no-op in the ephemeral case.
+set +e
+STATE=/var/lib/lineos/desktop-installed
+[ -f "$STATE" ] && exit 0
+mkdir -p /var/lib/lineos
+
+# Quick noop if nothing is missing (keeps restarts fast)
+if command -v jwm >/dev/null && command -v tint2 >/dev/null; then
+	touch "$STATE"; exit 0
+fi
+
+# Install from the on-ISO apk repo (no network needed).
+apk --no-progress add $(cat /etc/apk/world) 2>&1 | tail -5 || true
+touch "$STATE"
+EOF
+chmod +x "$tmp/etc/local.d/20-lineos-install-desktop.start"
+
 # ---- TTY-autostart LineEnvironment on boot (no lightdm needed) ----
-# When lightdm is absent (LineEnvironment variant, ~50 MB idle budget) the
-# user auto-logs into tty1 and startx runs jwm. Saves ~15 MB resident over
-# lightdm + xsession.
+# When lightdm is absent (LineEnvironment variant, ~60 MB idle budget) the
+# user auto-logs into tty1 and startx runs jwm.
 cat >> "$tmp/home/lineos/.profile" <<'EOF'
 
-# LineEnvironment: start X on first login on tty1 if no DM is present
+# LineEnvironment: wait up to 30s for 20-lineos-install-desktop to finish,
+# then startx on tty1 if no DM is present.
 if [ -z "$DISPLAY" ] && [ "$(tty)" = /dev/tty1 ] && ! pidof lightdm >/dev/null 2>&1; then
-	command -v jwm >/dev/null && exec startx /usr/local/bin/lineos-splash-session
+	for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+		command -v jwm >/dev/null 2>&1 && break
+		[ "$i" = 1 ] && echo "Installing LineEnvironment packages, please wait..."
+		sleep 2
+	done
+	if command -v jwm >/dev/null 2>&1; then
+		exec startx /usr/local/bin/lineos-splash-session
+	else
+		echo "LineEnvironment not available yet. Try: sudo rc-service local restart"
+	fi
 fi
 EOF
 
