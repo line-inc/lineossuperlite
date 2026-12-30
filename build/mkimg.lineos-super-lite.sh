@@ -72,8 +72,9 @@ _lineos_lineenv_pkgs="
 	xterm
 	pcmanfm
 	gtk-update-icon-cache
-	volumeicon
 	network-manager-applet
+	pamixer
+	pavucontrol
 	dunst
 	scrot
 	xdg-utils

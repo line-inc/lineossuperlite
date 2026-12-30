@@ -78,8 +78,9 @@ ttf-dejavu
 ttf-liberation
 adwaita-icon-theme
 papirus-icon-theme
-volumeicon
 network-manager-applet
+pamixer
+pavucontrol
 dunst
 scrot
 xdg-utils
@@ -270,7 +271,6 @@ cat > "$tmp/etc/skel/.jwmrc" <<'EOF'
 <JWM>
     <StartupCommand>feh --bg-scale /usr/share/lineos/wallpaper.jpg 2>/dev/null &amp;</StartupCommand>
     <StartupCommand>tint2 2>/dev/null &amp;</StartupCommand>
-    <StartupCommand>volumeicon 2>/dev/null &amp;</StartupCommand>
     <StartupCommand>nm-applet 2>/dev/null &amp;</StartupCommand>
     <StartupCommand>dunst 2>/dev/null &amp;</StartupCommand>
     <!-- Right-click opens a fallback "Run..." menu; jgmenu handles the real Start -->
@@ -320,6 +320,10 @@ cat > "$tmp/etc/skel/.jwmrc" <<'EOF'
     <Key key="Mod4-t">exec:xterm</Key>
     <Key key="Mod4-r">exec:dmenu_run -b -p "run: "</Key>
     <Key key="Print">exec:scrot -q 90 "$HOME/Pictures/scrot-%Y-%m-%d-%H%M%S.png"</Key>
+    <!-- Volume keys use pamixer (no tray daemon needed) -->
+    <Key key="XF86AudioRaiseVolume">exec:pamixer -i 5</Key>
+    <Key key="XF86AudioLowerVolume">exec:pamixer -d 5</Key>
+    <Key key="XF86AudioMute">exec:pamixer -t</Key>
     <ShutdownCommand>poweroff</ShutdownCommand>
     <RebootCommand>reboot</RebootCommand>
 </JWM>
